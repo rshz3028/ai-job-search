@@ -4,9 +4,13 @@ decide(): already handled -> internship title -> engineering title -> deal-break
 """
 from __future__ import annotations
 
+import json
 import re
+from pathlib import Path
 
-from .common import CLEARANCE, DEFENCE, FLUENT_FR, fold, handled
+from .common import CLEARANCE, DEFENCE, FLUENT_FR, ROOT, fold, handled
+
+SIGNALS_FILE = ROOT / "config" / "interview_signals.json"  # evidence: docs/interview_signals.md
 
 DEFAULT_MIN = 50
 TITLE_ONLY_SLACK = 15  # no description fetched: pass at a lower bar, flagged, so the posting is read
@@ -53,8 +57,14 @@ def score(title: str, body: str):
     ft, fb = fold(title), fold(body)
     if re.search(r"status: (closed|expired)", fb):
         return 0, [], ["expired"], True
+    intern_title = re.search(r"\bstage\b|stagiaire|intern\b|internship|\bpfe\b|\btfe\b", ft)
     for rx, why in DEAL:
-        m = re.search(rx, fb) or re.search(rx, ft)  # the title counts too ("Stage ... défense", "Alternance ...")
+        # Contract-type words in the body are mostly portal menus ("Offres en alternance", "CDI CDD Stage")
+        # or side remarks ("poursuite en alternance"): when the title already says internship, judge the title only.
+        if intern_title and why in ("alternance", "not an internship contract"):
+            m = re.search(rx, ft)
+        else:
+            m = re.search(rx, fb) or re.search(rx, ft)  # the title counts too ("Stage ... défense", "Alternance ...")
         if m and not (why == "defence/nuclear" and not re.search(rx, ft) and len(re.findall(rx, fb)) < 2):
             return 0, [], [why], True
     s, hits = 20, []
@@ -74,6 +84,37 @@ def score(title: str, body: str):
     return max(0, min(100, s)), hits, flags, False
 
 
+def load_signals(path: Path = SIGNALS_FILE) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+SIGNALS = load_signals()
+
+
+def signal_bonus(title: str, body: str, company: str, portal: str, sig: dict | None = None):
+    """Bonus for patterns that produced interviews before. Returns (bonus, labels); labels start with '*'."""
+    sig = SIGNALS if sig is None else sig
+    if not sig:
+        return 0, []
+    text = fold(title) + " \n " + fold(body)
+    b, labs = 0, []
+    for h in sig.get("hooks", []):
+        if re.search(h["rx"], text):
+            b += h["bonus"]
+            labs.append("*" + h["label"])
+    co = sig.get("companies") or {}
+    if co.get("rx") and re.search(co["rx"], fold(company or "")):
+        b += co["bonus"]
+        labs.append("*" + co.get("label", "company"))
+    pb = (sig.get("portals") or {}).get((portal or "").lower(), 0)
+    if isinstance(pb, int):
+        b += pb
+    return min(b, sig.get("max_bonus", 30)), labs
+
+
 def decide(row, desc: str, lk, min_score: int):
     """Return (stage, score, hits, flags, reason)."""
     v = handled(row, lk)
@@ -88,6 +129,11 @@ def decide(row, desc: str, lk, min_score: int):
     s, hits, flags, dead = score(t, desc or t)
     if dead:
         return "discarded", 0, "", ",".join(flags), "deal-breaker: " + (flags[0] if flags else "?")
+    if desc:  # interview signals need the description; title-only passes are read first anyway
+        keys = row.keys() if hasattr(row, "keys") else []
+        bonus, labs = signal_bonus(t, desc, row["company"] if "company" in keys else "",
+                                   row["portal"] if "portal" in keys else "")
+        s, hits = max(0, min(100, s + bonus)), labs + hits
     flag_txt = ",".join(flags + ([] if desc else ["title-only"]))
     if s < (min_score if desc else min_score - TITLE_ONLY_SLACK):
         return "discarded", s, ",".join(hits), flag_txt, f"low fit {s}"

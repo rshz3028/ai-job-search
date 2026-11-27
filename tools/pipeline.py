@@ -11,6 +11,9 @@ Tracks: internship (default), parttime (English-speaking part-time jobs in Paris
   Stage II  rank     python tools/pipeline.py rank [--track T] [--min N]
                        = rank_jobs.py -> the track's decide() (fit score; misfits discarded with a reason)
             refill   python tools/pipeline.py refill [--track T]     # find + rank in one call
+            hunt     python tools/pipeline.py hunt [--track T] --target N [--batch B] [--rounds R] [--dry-run]
+                       # dynamic roster (tools/roster.py): rounds of the best-yield ready queries, search + rank,
+                       # widening when a round brings nothing, until N new fits. `roster.py show` = query states.
   Stage I   bulk     python tools/pipeline.py bulk [<employer> [--rank] [--dry-run]]
                        # one big employer's whole careers API -> found (tools/bulk, config/bulk.json);
                        # no name = list the configured employers. --rank ranks the track afterwards.
@@ -198,7 +201,8 @@ def bulk(con, rest: list[str], fetcher=None, lookup=None) -> int:
 def status(con) -> None:
     for t in tracks.names():
         print(jobsdb.stats(con, t))
-    run("start.py", "--limit", "0")
+    import start  # in-process: inbox, tracker counts, claims, queue (no extra interpreter)
+    start.main(["--limit", "0"])
     rows = con.execute("SELECT portal, result, last_try FROM portal_logins ORDER BY portal").fetchall()
     if rows:
         ok = [r["portal"] for r in rows if r["result"] == "ok"]
@@ -229,6 +233,10 @@ def main(argv: list[str]) -> int:
         return rc
     if cmd == "rank":
         return run("rank_jobs.py", *tr, *rest)
+    if cmd == "hunt":
+        run("keywords.py", *tr, head=2)
+        import roster
+        return roster.main(["hunt", *tr, *rest])
     if cmd == "bulk":
         return bulk(con, rest)
     if cmd == "next":

@@ -71,6 +71,21 @@ def guarded(raw: str, mode: str = "auto") -> str:
     return f"{GUARD_MARK} {alarm}\n{text}" if alarm and text else text
 
 
+def trim_board(url: str, text: str) -> str:
+    """Drop a job board's own menus and search forms around the posting body.
+
+    HelloWork pages carry "Offres en alternance" in the menu and an alert form listing every
+    contract type (Stage, Alternance...), which tripped the alternance deal-breaker on every posting.
+    """
+    if "hellowork.com" in (url or ""):
+        start = text.find("\nLe job\n")
+        end = text.find("votre compte Hellowork")
+        if start >= 0:
+            head = text.partition("\n")[0] + "\n" if text.startswith(GUARD_MARK) else ""
+            text = head + text[start:end if end > start else None]
+    return text
+
+
 def fetch_description(row) -> str:
     try:
         if row["portal_id"] and (row["portal"] == "linkedin" or (row["key"] or "").startswith("linkedin:")):
@@ -78,7 +93,7 @@ def fetch_description(row) -> str:
         if (row["url"] or "").startswith("http"):
             req = urllib.request.Request(row["url"], headers={"User-Agent": UA})
             with urllib.request.urlopen(req, timeout=25) as r:
-                text = guarded(decode_page(r.read(2_000_000)), "html")
+                text = trim_board(row["url"], guarded(decode_page(r.read(2_000_000)), "html"))
             return text[:20000] if len(text) > 300 else ""
     except Exception:
         return ""

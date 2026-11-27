@@ -6,6 +6,7 @@ Config keys (config/bulk.json):
              (open the careers site, apply the filters, read appliedFacets in the jobs POST in DevTools)
   search     optional free-text search ("" = everything under the facets)
   max        optional cap on postings fetched (default 2000)
+  workers    optional parallel detail fetches (default 6; 1-2 for tenants that rate-limit, e.g. Airbus)
 
 List: POST <endpoint>/jobs {appliedFacets, limit 20, offset, searchText}; `total` is only on page 1.
 Detail: GET <endpoint><externalPath> -> jobPostingInfo {title, location, jobDescription, externalUrl, startDate}.
@@ -29,9 +30,10 @@ def http(url: str, body: dict | None = None, tries: int = 4):
                                          headers={"Content-Type": "application/json", "Accept": "application/json"})
             with urllib.request.urlopen(req, timeout=30) as r:
                 return json.load(r)
-        except Exception:
+        except Exception as e:
             if a + 1 < tries:
-                time.sleep(2 + 3 * a)
+                # 429 = tenant rate limit (Airbus): back off much longer than for a transient error
+                time.sleep((20 + 20 * a) if getattr(e, "code", None) == 429 else (2 + 3 * a))
     return None
 
 
@@ -69,6 +71,6 @@ def to_posting(info: dict, company: str) -> dict:
 def fetch(cfg: dict, get=http) -> list[dict]:
     ep = cfg["endpoint"].rstrip("/")
     paths = list_paths(cfg, get)
-    with cf.ThreadPoolExecutor(6) as ex:
+    with cf.ThreadPoolExecutor(int(cfg.get("workers", 6))) as ex:
         details = list(ex.map(lambda p: get(ep + p), paths))
     return [to_posting(d["jobPostingInfo"], cfg["company"]) for d in details if d and d.get("jobPostingInfo")]

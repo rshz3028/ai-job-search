@@ -32,7 +32,7 @@ SIDEBAR = {
     "hw": ("Électronique", ["KiCad, Proteus, PCB", "Électronique de puissance (SEPIC, MPPT)", "Oscilloscope, multimètre"]),
     "sw": ("Logiciel", ["C++, Python, C", "Git, GitLab CI, Docker", "OpenGL, Vulkan, SQL"]),
 }
-LANG = ("Langues", ["Anglais — Bilingue", "Français — Basique (A2)", "Hindi — B2", "Malayalam — Courant (C2)"])
+LANG = ("Langues", ["Anglais — Courant", "Français — Basique (A2)", "Hindi — B2", "Malayalam — Courant (C2)"])
 # Private contact details live in profile.local.json at the repo root (gitignored), so this file
 # can be published as is. Placeholders are used when the file is missing.
 _LOCAL = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "profile.local.json")
@@ -129,9 +129,10 @@ SUPPORTED = [(r"\bc\+\+", "C++"), (r"\bpython\b", "Python"), (r"\blangage c\b|\b
              (r"\bcan\b", "le bus CAN"), (r"\bgit\b", "Git"), (r"matlab|simulink", "MATLAB/Simulink"), (r"docker", "Docker"),
              (r"freertos|rtos", "FreeRTOS"), (r"stm32", "STM32"), (r"arduino|esp32", "Arduino/ESP32"), (r"\bros\b|ros2", "ROS2"),
              (r"opencv", "OpenCV"), (r"pytorch", "PyTorch"), (r"kalman", "le filtrage de Kalman"), (r"ci/cd|int[ée]gration continue|gitlab", "l'intégration continue"),
-             (r"uart|spi|i2c|i²c", "les liaisons série (UART, SPI, I²C)"), (r"yocto", "Yocto"), (r"kicad", "KiCad")]
+             (r"uart|spi|i2c|i²c", "les liaisons série (UART, SPI, I²C)"), (r"yocto", "Yocto"), (r"kicad", "KiCad"),
+             (r"\bbms\b|gestion de batterie|battery management", "la conception de BMS sous MATLAB/Simulink")]
 BANNED = [r"raspberry", r"canoe", r"vector\b", r"modbus", r"mqtt", r"labview", r"\blin\b", r"tcp/ip", r"doors", r"\bhil\b", r"a-spice", r"\bslam\b",
-          r"javascript", r"\brust\b", r"\bc#", r"iso 26262", r"\bbms\b", r"gestion de batterie", r"habilitation", r"nouveau pour moi", r"pas encore", r"je n'ai pas", r"débutant", r"\(c1\)", r"(english|anglais)\W{0,5}(fluent|courant)?\W{0,5}\(?c1\b"]
+          r"javascript", r"\brust\b", r"\bc#", r"iso 26262", r"habilitation", r"nouveau pour moi", r"pas encore", r"je n'ai pas", r"débutant", r"\(c1\)", r"(english|anglais)\W{0,5}(fluent|courant)?\W{0,5}\(?c1\b"]
 
 
 def norm(s):

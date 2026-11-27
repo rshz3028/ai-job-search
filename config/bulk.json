@@ -9,12 +9,43 @@
       "disabled_reason": "Thales is in job_scraper/excluded_employers.txt (defence). Kept as the reference Workday entry: copy it for another Workday tenant.",
       "endpoint": "https://thales.wd3.myworkdayjobs.com/wday/cxs/thales/Careers",
       "facets": {
-        "workerSubType": ["47200b8529d910215e133a260a722492"],
-        "locationCountry": ["54c5b6971ffb4bf0b116fe7651ec789a"]
+        "workerSubType": [
+          "47200b8529d910215e133a260a722492"
+        ],
+        "locationCountry": [
+          "54c5b6971ffb4bf0b116fe7651ec789a"
+        ]
       },
       "apply_url": "{url}/apply/useMyLastApplication",
       "playbook": "tools/bulk/thales/PLAYBOOK.md",
       "form_helper": "tools/bulk/thales/form.js"
+    },
+    "airbus": {
+      "adapter": "workday",
+      "company": "Airbus",
+      "track": "internship",
+      "enabled": true,
+      "_note": "Civil French entities only (hiringCompany facet): Operations SAS, Helicopters SAS, AIRBUS SAS, Atlantic, ATR, Protect, Testia. Defence and Space, Cybersecurity, DS SLC and Survey Copter are left out because company is fixed to 'Airbus' and the excluded-employer check cannot see the entity. Location facet is locationCountry (locationMainGroup returns 400).",
+      "endpoint": "https://ag.wd3.myworkdayjobs.com/wday/cxs/ag/Airbus",
+      "facets": {
+        "workerSubType": [
+          "f5811cef9cb50193723ed01d470a6e15"
+        ],
+        "locationCountry": [
+          "54c5b6971ffb4bf0b116fe7651ec789a"
+        ],
+        "hiringCompany": [
+          "f5811cef9cb5018c943ea4124e0aba5b",
+          "f5811cef9cb5010a2adb29144e0acf62",
+          "f5811cef9cb501cc38c8ac124e0ae35b",
+          "f5811cef9cb5019f450ac8134e0af960",
+          "f5811cef9cb501a6bae2d3124e0a975c",
+          "f5811cef9cb5013b35f9bb124e0a335c",
+          "f5811cef9cb501bb705ad5134e0a3f61"
+        ]
+      },
+      "apply_url": "{url}/apply/useMyLastApplication",
+      "workers": 2
     }
   }
 }

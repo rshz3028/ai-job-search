@@ -1,5 +1,5 @@
 {
-  "_about": "Project MODULE library (since 2026-11-10). Each real project is split into modules, one per aspect. Per application, pick the modules that match the posting (see 11-project-modules.md for the rules) and drop parents that do not help. Every sentence here is grounded in documents/RISHIKESH_PROFILE_EXPORT.md. Do not add facts, numbers or tools that are not here or in the profile. The BMS is left out of all CVs and letters (candidate decision 2026-11-10).",
+  "_about": "Project MODULE library (since 2026-11-10). Each real project is split into modules, one per aspect. Per application, pick the modules that match the posting (see 11-project-modules.md for the rules) and drop parents that do not help. Every sentence here is grounded in documents/RISHIKESH_PROFILE_EXPORT.md. Do not add facts, numbers or tools that are not here or in the profile. BMS included since 2026-11-21 (module mppt-bms; claim only design, Simulink modeling/validation and soldering).",
   "parents": {
     "mppt": {
       "name_en": "24 V Solar MPPT Charger (SEPIC)",
@@ -126,6 +126,30 @@
       "text_fr": "Passage de l'étage de puissance du chargeur d'une carte prototype à un PCB sur mesure sous KiCad, et tests au banc des protections : surtension d'entrée, inversion de polarité du panneau et blocage du courant inverse la nuit.",
       "tech_en": "KiCad, PCB design, protection circuits, bench testing",
       "tech_fr": "KiCad, conception PCB, circuits de protection, tests au banc"
+    },
+    {
+      "id": "mppt-bms",
+      "parent": "mppt",
+      "fits": [
+        "battery",
+        "BMS",
+        "battery management",
+        "cell monitoring",
+        "energy storage",
+        "EV"
+      ],
+      "titles_en": [
+        "Battery Management System (BMS) Design",
+        "BMS Design & Simulink Validation"
+      ],
+      "titles_fr": [
+        "Conception d'un système de gestion de batterie (BMS)",
+        "Conception et validation Simulink d'un BMS"
+      ],
+      "text_en": "Designed a battery management system (BMS) for the charger's 12-14.6 V battery, modeled and validated it in MATLAB/Simulink, then soldered it.",
+      "text_fr": "Conception d'un système de gestion de batterie (BMS) pour la batterie 12-14,6 V du chargeur, modélisé et validé sous MATLAB/Simulink, puis soudé.",
+      "tech_en": "BMS, MATLAB/Simulink, battery management, soldering",
+      "tech_fr": "BMS, MATLAB/Simulink, gestion de batterie, soudure"
     },
     {
       "id": "bbw-testbench",

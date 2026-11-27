@@ -145,3 +145,10 @@ cv/pt_*.json
 # Pipeline database (postings, queries, login results; rebuildable with tools/pipeline.py refill)
 data/jobs.db
 data/*.db-journal
+
+# Personal: interview history, outreach logs, freelance profile (private backup repo only)
+config/interview_signals.json
+docs/interview_signals.md
+outreach/
+documents/fiverr/
+graphify-out/

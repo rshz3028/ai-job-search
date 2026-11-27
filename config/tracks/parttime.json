@@ -1,24 +1,500 @@
 {
- "_doc": "Track parttime, stage I map: English-speaking part-time student jobs (<= 20-24 h/week) in the Paris region, hotels and hostels first. Every family is always on (the profile does not gate them). weight orders the queries. portals = where search_all.py runs them (HelloWork has no reliable part-time filter, so it is left out).",
- "location": "Paris, Île-de-France, France",
- "jobage_days": 14,
- "portals": ["linkedin", "jobijoba", "freehire"],
- "jobijoba_where": "Paris",
- "families": [
-  {"name": "hotel night reception", "weight": 10, "always": true,
-   "en": ["night receptionist", "night front office", "night auditor", "night porter hotel"],
-   "fr": ["réceptionniste de nuit temps partiel", "veilleur de nuit hôtel", "réceptionniste de nuit week-end"]},
-  {"name": "hotel reception", "weight": 9, "always": true,
-   "en": ["receptionist part time", "front desk agent part time", "front office host", "hotel receptionist english"],
-   "fr": ["réceptionniste temps partiel", "réceptionniste extra", "réceptionniste week-end"]},
-  {"name": "hostel", "weight": 9, "always": true,
-   "en": ["hostel reception", "hostel crew", "hostel night"],
-   "fr": ["auberge de jeunesse réceptionniste"]},
-  {"name": "guest services", "weight": 7, "always": true,
-   "en": ["guest services agent", "guest relations part time", "room service part time", "hotel extra"],
-   "fr": ["employé polyvalent hôtel temps partiel", "petit-déjeuner hôtel temps partiel", "room service extra"]},
-  {"name": "english-speaking front of house", "weight": 6, "always": true,
-   "en": ["english speaking receptionist", "english speaking host paris", "front of house assistant"],
-   "fr": ["hôte d'accueil anglais temps partiel"]}
- ]
+  "_doc": "Track parttime, stage I map: English-speaking part-time student jobs (<= 30 h/week, candidate 2026-11-25) in the Paris region. Hotels/hostels first, then English-friendly cafés, retail, tourism, airport and general student jobs (widened 2026-11-20), and technical student jobs (IT support, electronics/lab, student developer) and, since the candidate's 2026-11-23 'any role I can work' rule, generic part-time, warehouse/logistics, cleaning/kitchen, events/inventory/production; 2026-11-25: grid families (roles x modifiers) for warehouse, supermarket, food service, cleaning, events and office jobs, and a roster block (tools/roster.py) that picks which queries run from their yield. Every family is always on. weight orders the queries. portals = where search_all.py runs them (HelloWork has no reliable part-time filter, so it is left out). French queries name 'anglais/anglophone' so results lean English-friendly.",
+  "location": "Paris, Île-de-France, France",
+  "linkedin_distance_mi": 125,
+  "jobage_days": 14,
+  "portals": [
+    "linkedin",
+    "jobijoba",
+    "freehire"
+  ],
+  "jobijoba_where": "Paris",
+  "roster": {
+    "_doc": "tools/roster.py hunt: rounds of `batch` best ready queries until --target new fits. widen = per-round setting steps used when a round brings nothing new.",
+    "batch": 24,
+    "rounds": 10,
+    "cool_after": 2,
+    "cool_days": 3,
+    "noise_new": 40,
+    "dead_after": 4,
+    "revive_days": 21,
+    "widen": [
+      {},
+      {
+        "jobage_days": 30
+      },
+      {
+        "jobage_days": 30,
+        "pages": 2
+      },
+      {
+        "jobage_days": 60,
+        "pages": 3
+      }
+    ]
+  },
+  "families": [
+    {
+      "name": "hotel night reception",
+      "weight": 10,
+      "always": true,
+      "en": [
+        "night receptionist",
+        "night front office",
+        "night auditor",
+        "night porter hotel"
+      ],
+      "fr": [
+        "réceptionniste de nuit temps partiel",
+        "veilleur de nuit hôtel",
+        "réceptionniste de nuit week-end",
+        "réceptionniste de nuit anglais temps partiel"
+      ]
+    },
+    {
+      "name": "hotel reception",
+      "weight": 9,
+      "always": true,
+      "en": [
+        "receptionist part time",
+        "front desk agent part time",
+        "front office host",
+        "hotel receptionist english"
+      ],
+      "fr": [
+        "réceptionniste temps partiel",
+        "réceptionniste extra",
+        "réceptionniste week-end",
+        "réceptionniste anglophone"
+      ]
+    },
+    {
+      "name": "hostel",
+      "weight": 9,
+      "always": true,
+      "en": [
+        "hostel reception",
+        "hostel crew",
+        "hostel night"
+      ],
+      "fr": [
+        "auberge de jeunesse réceptionniste"
+      ]
+    },
+    {
+      "name": "guest services",
+      "weight": 7,
+      "always": true,
+      "en": [
+        "guest services agent",
+        "guest relations part time",
+        "room service part time",
+        "hotel extra"
+      ],
+      "fr": [
+        "employé polyvalent hôtel temps partiel",
+        "petit-déjeuner hôtel temps partiel",
+        "room service extra"
+      ]
+    },
+    {
+      "name": "english-speaking front of house",
+      "weight": 6,
+      "always": true,
+      "en": [
+        "english speaking receptionist",
+        "english speaking host paris",
+        "front of house assistant"
+      ],
+      "fr": [
+        "hôte d'accueil anglais temps partiel"
+      ]
+    },
+    {
+      "name": "english-friendly cafe",
+      "weight": 8,
+      "always": true,
+      "en": [
+        "barista part time",
+        "english speaking barista",
+        "coffee shop part time",
+        "cafe team member part time",
+        "english speaking waiter"
+      ],
+      "fr": [
+        "barista temps partiel anglais",
+        "serveur anglophone temps partiel"
+      ]
+    },
+    {
+      "name": "english-friendly retail",
+      "weight": 8,
+      "always": true,
+      "en": [
+        "sales associate part time english",
+        "retail assistant part time",
+        "store associate english speaking",
+        "client advisor part time english",
+        "cashier part time english"
+      ],
+      "fr": [
+        "vendeur temps partiel anglais",
+        "conseiller de vente anglophone",
+        "vendeur anglais courant temps partiel"
+      ]
+    },
+    {
+      "name": "tourism and visitor services",
+      "weight": 7,
+      "always": true,
+      "en": [
+        "tour guide english",
+        "tourist information english",
+        "museum visitor host english",
+        "event staff english",
+        "tour operator part time"
+      ],
+      "fr": [
+        "guide touristique anglais",
+        "agent d'accueil musée anglais",
+        "hôte événementiel anglais"
+      ]
+    },
+    {
+      "name": "airport and duty free",
+      "weight": 6,
+      "always": true,
+      "en": [
+        "duty free sales english part time",
+        "airport customer service english part time",
+        "airport passenger assistance english"
+      ],
+      "fr": [
+        "vendeur duty free anglais temps partiel",
+        "agent d'accueil aéroport anglais temps partiel"
+      ]
+    },
+    {
+      "name": "english speaking student job",
+      "weight": 6,
+      "always": true,
+      "en": [
+        "english speaking student job",
+        "part time job english speaker",
+        "english speaker part time",
+        "customer service english part time",
+        "brand ambassador english part time"
+      ],
+      "fr": [
+        "job étudiant anglais",
+        "job étudiant anglophone",
+        "temps partiel anglophone"
+      ]
+    },
+    {
+      "name": "student IT support",
+      "weight": 8,
+      "always": true,
+      "en": [
+        "part time IT support",
+        "student IT support part time",
+        "helpdesk part time english",
+        "IT technician part time english"
+      ],
+      "fr": [
+        "job étudiant informatique",
+        "technicien informatique temps partiel",
+        "support informatique temps partiel anglais"
+      ]
+    },
+    {
+      "name": "electronics and lab technician",
+      "weight": 8,
+      "always": true,
+      "en": [
+        "part time electronics technician",
+        "student lab assistant part time",
+        "electronics repair technician part time",
+        "phone repair technician part time"
+      ],
+      "fr": [
+        "technicien électronique temps partiel",
+        "job étudiant électronique",
+        "réparateur smartphone temps partiel"
+      ]
+    },
+    {
+      "name": "bike and car workshop",
+      "weight": 9,
+      "always": true,
+      "en": [
+        "bike mechanic part time",
+        "bicycle repair part time",
+        "car mechanic assistant part time",
+        "e-bike technician part time"
+      ],
+      "fr": [
+        "mécanicien cycle temps partiel",
+        "technicien atelier vélo temps partiel",
+        "job étudiant mécanicien",
+        "aide mécanicien temps partiel",
+        "technicien atelier cycle étudiant",
+        "mécanicien vélo électrique temps partiel",
+        "job étudiant atelier auto service rapide"
+      ]
+    },
+    {
+      "name": "student developer",
+      "weight": 7,
+      "always": true,
+      "en": [
+        "student developer part time",
+        "part time python developer student",
+        "student software developer part time",
+        "data annotation part time english"
+      ],
+      "fr": [
+        "job étudiant développeur",
+        "développeur python temps partiel étudiant"
+      ]
+    },
+    {
+      "name": "any part-time job",
+      "weight": 7,
+      "always": true,
+      "en": [
+        "part time job",
+        "part time student job",
+        "weekend job",
+        "evening job part time"
+      ],
+      "fr": [
+        "temps partiel étudiant",
+        "job étudiant temps partiel",
+        "job étudiant week-end",
+        "emploi temps partiel soir"
+      ]
+    },
+    {
+      "name": "warehouse and logistics",
+      "weight": 7,
+      "always": true,
+      "en": [
+        "warehouse part time",
+        "order picker part time",
+        "warehouse student job"
+      ],
+      "fr": [
+        "préparateur de commandes temps partiel",
+        "manutentionnaire temps partiel",
+        "agent logistique temps partiel étudiant",
+        "employé libre service temps partiel"
+      ]
+    },
+    {
+      "name": "cleaning and kitchen",
+      "weight": 6,
+      "always": true,
+      "en": [
+        "kitchen porter part time",
+        "cleaner part time",
+        "kitchen assistant part time"
+      ],
+      "fr": [
+        "agent de nettoyage temps partiel",
+        "plongeur temps partiel",
+        "employé polyvalent restauration temps partiel",
+        "agent de propreté temps partiel soir"
+      ]
+    },
+    {
+      "name": "events, inventory and production",
+      "weight": 5,
+      "always": true,
+      "en": [
+        "event staff part time",
+        "inventory staff part time",
+        "production operator part time"
+      ],
+      "fr": [
+        "inventaire job étudiant",
+        "hôte événementiel temps partiel",
+        "agent de production temps partiel",
+        "opérateur de production temps partiel étudiant"
+      ]
+    },
+    {
+      "name": "warehouse grid",
+      "weight": 7,
+      "always": true,
+      "grid": {
+        "fr": {
+          "roles": [
+            "préparateur de commandes",
+            "manutentionnaire",
+            "magasinier",
+            "agent logistique",
+            "employé de stock",
+            "agent de tri",
+            "agent de quai",
+            "réassort",
+            "mise en rayon",
+            "employé drive",
+            "préparateur drive",
+            "agent d'inventaire",
+            "aide déménageur",
+            "manutention événementiel"
+          ],
+          "mods": [
+            "temps partiel",
+            "étudiant",
+            "week-end"
+          ]
+        },
+        "en": {
+          "roles": [
+            "warehouse associate",
+            "picker packer",
+            "stock associate",
+            "inventory associate",
+            "parcel sorter"
+          ],
+          "mods": [
+            "part time"
+          ]
+        }
+      }
+    },
+    {
+      "name": "supermarket and retail grid",
+      "weight": 6,
+      "always": true,
+      "grid": {
+        "fr": {
+          "roles": [
+            "employé libre service",
+            "hôte de caisse",
+            "équipier magasin",
+            "employé commercial",
+            "vendeur",
+            "employé de rayon"
+          ],
+          "mods": [
+            "temps partiel",
+            "étudiant",
+            "week-end"
+          ]
+        }
+      }
+    },
+    {
+      "name": "food service grid",
+      "weight": 6,
+      "always": true,
+      "grid": {
+        "fr": {
+          "roles": [
+            "équipier polyvalent",
+            "équipier restauration rapide",
+            "commis de cuisine",
+            "plongeur",
+            "serveur",
+            "runner",
+            "préparateur sandwich",
+            "employé de restauration collective"
+          ],
+          "mods": [
+            "temps partiel",
+            "étudiant",
+            "week-end"
+          ]
+        },
+        "en": {
+          "roles": [
+            "crew member",
+            "kitchen crew",
+            "food runner",
+            "dishwasher"
+          ],
+          "mods": [
+            "part time"
+          ]
+        }
+      }
+    },
+    {
+      "name": "cleaning and housekeeping grid",
+      "weight": 6,
+      "always": true,
+      "grid": {
+        "fr": {
+          "roles": [
+            "agent d'entretien",
+            "agent de propreté",
+            "valet de chambre",
+            "femme de chambre",
+            "équipier propreté",
+            "agent de service hospitalier"
+          ],
+          "mods": [
+            "temps partiel",
+            "étudiant",
+            "soir"
+          ]
+        },
+        "en": {
+          "roles": [
+            "housekeeping attendant",
+            "room attendant",
+            "janitor"
+          ],
+          "mods": [
+            "part time"
+          ]
+        }
+      }
+    },
+    {
+      "name": "events and hosting grid",
+      "weight": 5,
+      "always": true,
+      "grid": {
+        "fr": {
+          "roles": [
+            "hôte d'accueil",
+            "agent d'accueil",
+            "steward",
+            "hôte événementiel",
+            "agent de billetterie",
+            "animateur commercial"
+          ],
+          "mods": [
+            "temps partiel",
+            "étudiant",
+            "week-end"
+          ]
+        }
+      }
+    },
+    {
+      "name": "office and mailroom grid",
+      "weight": 5,
+      "always": true,
+      "grid": {
+        "fr": {
+          "roles": [
+            "agent de saisie",
+            "agent courrier",
+            "assistant administratif",
+            "téléconseiller anglais",
+            "employé de bureau"
+          ],
+          "mods": [
+            "temps partiel",
+            "étudiant"
+          ]
+        }
+      }
+    }
+  ]
 }

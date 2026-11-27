@@ -217,7 +217,16 @@ class ParttimeDecide(unittest.TestCase):
 
     def test_outside_paris_is_discarded(self):
         self.assertEqual(self.decide("Part-time Receptionist", self.EN, "Lyon")[4],
-                         "deal-breaker: outside the Paris region")
+                         "deal-breaker: more than 200 km from Paris")
+
+    def test_within_200_km_of_paris_is_kept(self):
+        self.assertEqual(self.decide("Part-time Receptionist", self.EN, "Reims, Grand Est, France")[0], "fit")
+
+    def test_linkedin_radius_result_in_near_region_is_kept(self):
+        row = dict(posting("Part-time Receptionist", "Deauville, Normandy, France"), portal="linkedin")
+        self.assertEqual(parttime.decide(row, self.EN, self.lk, parttime.DEFAULT_MIN)[0], "fit")
+        self.assertEqual(self.decide("Part-time Receptionist", self.EN, "Deauville, Normandy, France")[4],
+                         "deal-breaker: more than 200 km from Paris")
 
     def test_childcare_is_discarded(self):
         self.assertEqual(self.decide("Hôte d'accueil", self.EN + " Babysitting after school.")[4],
@@ -227,10 +236,40 @@ class ParttimeDecide(unittest.TestCase):
         desc = self.EN.replace("Basic French is a plus.", "Fluent French and English required.")
         self.assertEqual(self.decide("Part-time Receptionist", desc)[0], "discarded")
 
+    FR = ("Nous recherchons un préparateur de commandes à temps partiel, 15 heures par semaine, dans notre entrepôt. "
+          "Vous préparez les commandes et rangez le stock avec l'équipe.")
+
+    def test_any_role_title_is_considered(self):
+        d = self.decide("Part-time Event Staff - Photo Booth Helper", self.EN)
+        self.assertNotIn("title", d[4])
+
+    def test_french_hands_on_job_without_french_requirement_is_kept(self):
+        d = self.decide("Préparateur de commandes temps partiel", self.FR)
+        self.assertEqual(d[0], "fit", d)
+        self.assertIn("French posting (hands-on)", d[3])
+
+    def test_french_customer_facing_job_is_discarded(self):
+        desc = self.FR.replace("préparateur de commandes", "vendeur").replace("dans notre entrepôt", "en boutique")
+        self.assertEqual(self.decide("Vendeur temps partiel", desc)[4],
+                         "deal-breaker: French-language job, no English signal")
+
+    def test_technical_part_time_titles_are_kept(self):
+        desc = self.EN + " You will help students with Python, Linux and electronics in our lab."
+        for t in ("Part-time IT Support Technician", "Student Lab Assistant - Electronics", "Python Developer (part-time)"):
+            with self.subTest(t=t):
+                d = self.decide(t, desc)
+                self.assertEqual(d[0], "fit", d)
+                self.assertIn("technical skills", d[2])
+
+    def test_senior_or_engineer_title_is_discarded(self):
+        for t in ("Senior Python Developer", "Software Engineer part time"):
+            with self.subTest(t=t):
+                self.assertEqual(self.decide(t, self.EN)[4], "management/professional/internship title")
+
     def test_internship_or_manager_title_is_discarded(self):
         for t in ("Stage réception hôtel", "Front Office Manager"):
             with self.subTest(t=t):
-                self.assertEqual(self.decide(t, self.EN)[4], "management/technical/internship title")
+                self.assertEqual(self.decide(t, self.EN)[4], "management/professional/internship title")
 
 
 # ---------------------------------------------------------------- pipeline commands

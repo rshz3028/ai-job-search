@@ -6,52 +6,229 @@
     "exe": ""
   },
   "portals": {
-    "linkedin":        {"preset": "generic", "account": "email", "login_url": "https://www.linkedin.com/login",
-                        "ok_url": "linkedin\\.com/(feed|jobs|in/|mynetwork)"},
-    "wttj":            {"preset": "generic", "account": "email", 
-                        "login_url": "https://www.welcometothejungle.com/fr/signin"},
-    "hellowork":       {"preset": "generic", "account": "email", 
-                        "login_url": "https://www.hellowork.com/fr-fr/candidat/connexion-inscription.html"},
-    "glassdoor":       {"preset": "generic", "account": "email", "verify": true, "passwordless": true,
-                        "open": "button:has-text('e-mail'), button:has-text('email')",
-                        "login_url": "https://www.glassdoor.fr/profile/login_input.htm"},
-    "indeed":          {"preset": "generic", "account": "email", "verify": true, "passwordless": true,
-                        "login_url": "https://secure.indeed.com/auth"},
-    "jobteaser":       {"preset": "generic", "account": "school_email", 
-                        "login_url": "https://esigelec.jobteaser.com/fr/users/sign_in"},
-
-    "workday-renault": {"preset": "workday", "account": "workday_account", "credential": "workday-renault",
-                        "login_url": "https://alliancewd.wd3.myworkdayjobs.com/fr-FR/renault-group-careers/login"},
-    "workday-valeo":   {"preset": "workday", "account": "workday_account",
-                        "login_url": "https://valeo.wd3.myworkdayjobs.com/fr-FR/valeo_jobs/login"},
-    "workday-gevernova": {"preset": "workday", "account": "workday_account", 
-                        "login_url": "https://gevernova.wd5.myworkdayjobs.com/en-US/Vernova_ExternalSite/login"},
-    "workday-gehc":    {"preset": "workday", "account": "workday_account", 
-                        "login_url": "https://gehc.wd5.myworkdayjobs.com/en-US/GEHC_ExternalSite/login"},
-    "workday-cadence": {"preset": "workday", "account": "workday_account", 
-                        "login_url": "https://cadence.wd1.myworkdayjobs.com/External_Careers/login"},
-
-    "sf-skf":          {"preset": "successfactors", "account": "workday_account", 
-                        "login_url": "https://career5.successfactors.eu/career?company=SKF&navBarLevel=MY_PROFILE"},
-    "sf-capgemini":    {"preset": "successfactors", "account": "email", 
-                        "login_url": "https://career5.successfactors.eu/career?company=capgemitecP3&navBarLevel=MY_PROFILE"},
-    "sf-schaeffler":   {"preset": "successfactors", "account": "email", "verify": true,
-                        "login_url": "https://career2.successfactors.eu/career?company=VitescoProd&navBarLevel=MY_PROFILE"},
-
-    "talentsoft-safran":   {"preset": "talentsoft", "account": "email", 
-                        "login_url": "https://careers.safran-group.com/my-account/log-in.aspx"},
-    "talentsoft-sagemcom": {"preset": "talentsoft", "account": "email", "verify": true,
-                        "login_url": "https://careers.sagemcom.com/my-account/log-in.aspx"},
-    "talentsoft-stellantis": {"preset": "talentsoft", "account": "email", 
-                        "login_url": "https://jobs.groupe-psa.com/my-account/log-in.aspx"},
-    "talentsoft-pellenc":  {"preset": "talentsoft", "account": "email", 
-                        "login_url": "https://pellencst-career.talent-soft.com/my-account/log-in.aspx"},
-
-    "icims-schneider": {"preset": "icims_linkedin", "account": "email", "verify": true,
-                        "login_url": "https://frcareers-se.icims.com/jobs/login"},
-    "avature-siemens": {"preset": "generic", "account": "email", 
-                        "login_url": "https://jobs.siemens.com/externaljobs/Login"},
-    "eightfold-qualcomm": {"preset": "generic", "account": "email", "verify": true, "open": "button:has-text('Sign in')",
-                        "login_url": "https://careers.qualcomm.com/careers?login=1"}
+    "linkedin": {
+      "preset": "generic",
+      "account": "email",
+      "login_url": "https://www.linkedin.com/login",
+      "ok_url": "linkedin\\.com/(feed|jobs|in/|mynetwork)"
+    },
+    "wttj": {
+      "preset": "generic",
+      "account": "email",
+      "sso": "with linkedin",
+      "login_url": "https://www.welcometothejungle.com/fr/signin"
+    },
+    "hellowork": {
+      "preset": "generic",
+      "account": "email",
+      "login_url": "https://www.hellowork.com/fr-fr/candidat/connexion-inscription.html"
+    },
+    "glassdoor": {
+      "preset": "generic",
+      "account": "email",
+      "verify": true,
+      "passwordless": true,
+      "open": "button:has-text('e-mail'), button:has-text('email')",
+      "login_url": "https://www.glassdoor.fr/profile/login_input.htm"
+    },
+    "indeed": {
+      "preset": "generic",
+      "account": "email",
+      "verify": true,
+      "passwordless": true,
+      "login_url": "https://secure.indeed.com/auth"
+    },
+    "jobteaser": {
+      "preset": "generic",
+      "account": "school_email",
+      "login_url": "https://esigelec.jobteaser.com/fr/users/sign_in"
+    },
+    "workday-renault": {
+      "preset": "workday",
+      "account": "workday_account",
+      "credential": "workday-renault",
+      "login_url": "https://alliancewd.wd3.myworkdayjobs.com/fr-FR/renault-group-careers/login"
+    },
+    "workday-valeo": {
+      "preset": "workday",
+      "account": "workday_account",
+      "login_url": "https://valeo.wd3.myworkdayjobs.com/fr-FR/valeo_jobs/login"
+    },
+    "workday-gevernova": {
+      "preset": "workday",
+      "account": "workday_account",
+      "login_url": "https://gevernova.wd5.myworkdayjobs.com/en-US/Vernova_ExternalSite/login"
+    },
+    "workday-gehc": {
+      "preset": "workday",
+      "account": "workday_account",
+      "login_url": "https://gehc.wd5.myworkdayjobs.com/en-US/GEHC_ExternalSite/login"
+    },
+    "workday-cadence": {
+      "preset": "workday",
+      "account": "workday_account",
+      "login_url": "https://cadence.wd1.myworkdayjobs.com/External_Careers/login"
+    },
+    "sf-skf": {
+      "preset": "successfactors",
+      "account": "workday_account",
+      "login_url": "https://career5.successfactors.eu/career?company=SKF&navBarLevel=MY_PROFILE"
+    },
+    "sf-capgemini": {
+      "preset": "successfactors",
+      "account": "email",
+      "login_url": "https://career5.successfactors.eu/career?company=capgemitecP3&navBarLevel=MY_PROFILE"
+    },
+    "sf-schaeffler": {
+      "preset": "successfactors",
+      "account": "email",
+      "verify": true,
+      "login_url": "https://career2.successfactors.eu/career?company=VitescoProd&navBarLevel=MY_PROFILE"
+    },
+    "talentsoft-safran": {
+      "preset": "talentsoft",
+      "account": "email",
+      "login_url": "https://careers.safran-group.com/my-account/log-in.aspx"
+    },
+    "talentsoft-sagemcom": {
+      "preset": "talentsoft",
+      "account": "email",
+      "verify": true,
+      "login_url": "https://careers.sagemcom.com/my-account/log-in.aspx"
+    },
+    "talentsoft-stellantis": {
+      "preset": "talentsoft",
+      "account": "email",
+      "login_url": "https://jobs.groupe-psa.com/my-account/log-in.aspx"
+    },
+    "talentsoft-pellenc": {
+      "preset": "talentsoft",
+      "account": "email",
+      "login_url": "https://pellencst-career.talent-soft.com/my-account/log-in.aspx"
+    },
+    "icims-schneider": {
+      "preset": "icims_linkedin",
+      "account": "email",
+      "verify": true,
+      "login_url": "https://frcareers-se.icims.com/jobs/login"
+    },
+    "avature-siemens": {
+      "preset": "generic",
+      "account": "email",
+      "login_url": "https://jobs.siemens.com/externaljobs/Login"
+    },
+    "eightfold-qualcomm": {
+      "preset": "generic",
+      "account": "email",
+      "verify": true,
+      "open": "button:has-text('Sign in')",
+      "login_url": "https://careers.qualcomm.com/careers?login=1"
+    },
+    "workday-nxp": {
+      "preset": "workday",
+      "account": "workday_account",
+      "login_url": "https://nxp.wd3.myworkdayjobs.com/careers/login"
+    },
+    "workday-interdigital": {
+      "preset": "workday",
+      "account": "workday_account",
+      "login_url": "https://interdigital.wd5.myworkdayjobs.com/InterDigital_Intern/login"
+    },
+    "workday-michelin": {
+      "preset": "workday",
+      "account": "workday_account",
+      "verify": true,
+      "login_url": "https://michelinhr.wd3.myworkdayjobs.com/forum/login"
+    },
+    "workday-airbus": {
+      "preset": "workday",
+      "account": "workday_account",
+      "login_url": "https://ag.wd3.myworkdayjobs.com/Airbus/login"
+    },
+    "sf-opmobility": {
+      "preset": "successfactors",
+      "account": "workday_account",
+      "login_url": "https://career2.successfactors.eu/career?company=OPTEAM&navBarLevel=MY_PROFILE"
+    },
+    "sf-vitesco": {
+      "preset": "successfactors",
+      "account": "workday_account",
+      "login_url": "https://career2.successfactors.eu/career?company=VitescoProd&navBarLevel=MY_PROFILE"
+    },
+    "sf-ovhcloud": {
+      "preset": "successfactors",
+      "account": "workday_account",
+      "login_url": "https://career5.successfactors.eu/career?company=ovh&navBarLevel=MY_PROFILE"
+    },
+    "sf-alstom": {
+      "preset": "successfactors",
+      "account": "workday_account",
+      "login_url": "https://career5.successfactors.eu/career?company=ALSTOM&navBarLevel=MY_PROFILE"
+    },
+    "icims-expleo": {
+      "preset": "generic",
+      "account": "email",
+      "login_url": "https://expleo-jobs-fr-fr.icims.com/jobs/login"
+    },
+    "edf": {
+      "preset": "generic",
+      "account": "email",
+      "login_url": "https://www.edf.fr/edf-recrute"
+    },
+    "workday-silabs": {
+      "preset": "workday",
+      "account": "workday_account",
+      "login_url": "https://silabs.wd1.myworkdayjobs.com/SiliconlabsCareers/login"
+    },
+    "sf-adpllcp3": {
+      "preset": "successfactors",
+      "account": "workday_account",
+      "login_url": "https://career2.successfactors.eu/career?company=adpllcP3&navBarLevel=MY_PROFILE"
+    },
+    "sf-limyslive": {
+      "preset": "successfactors",
+      "account": "workday_account",
+      "login_url": "https://career5.successfactors.eu/career?company=LiMySLive&navBarLevel=MY_PROFILE"
+    },
+    "volvogroup": {
+      "preset": "generic",
+      "account": "workday_account",
+      "login_url": "https://jobs.volvogroup.com/job/Saint-Priest-Stage-Ing%C3%A9nieur(e)-%C3%89lectroniqueM%C3%A9catronique-%C3%A9clairage-int%C3%A9rieur-Bac+45-(HF)-69800/1368600755/"
+    },
+    "studentjob": {
+      "preset": "generic",
+      "account": "workday_account",
+      "login_url": "https://id.studentjob.com/accounts/sign_in"
+    },
+    "talentsoft-sodexo-recrute": {
+      "preset": "talentsoft",
+      "account": "workday_account",
+      "login_url": "https://sodexo-recrute.talent-soft.com/my-account/log-in.aspx"
+    },
+    "hosco": {
+      "preset": "generic",
+      "account": "workday_account",
+      "login_url": "https://www.hosco.com/en/signup"
+    },
+    "sf-ssp": {
+      "preset": "successfactors",
+      "account": "workday_account",
+      "login_url": "https://career5.successfactors.eu/career?company=sspfinanci&navBarLevel=MY_PROFILE"
+    },
+    "workday-pvh": {
+      "preset": "workday",
+      "account": "workday_account",
+      "login_url": "https://pvh.wd1.myworkdayjobs.com/PVH_Careers/login"
+    },
+    "talentview": {
+      "preset": "generic",
+      "account": "workday_account",
+      "login_url": "https://cojean.talentview.io/jobs/1tkf7i/apply?source=linkedin"
+    },
+    "talentsoft-emeis": {
+      "preset": "talentsoft",
+      "account": "workday_account",
+      "login_url": "https://emeis-career.talent-soft.com/my-account/log-in.aspx"
+    }
   }
 }

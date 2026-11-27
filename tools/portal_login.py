@@ -22,7 +22,13 @@ Use:
   python tools/portal_login.py status [<portal> ...]   # signed in? (no credential use, no submit)
   python tools/portal_login.py test <portal>           # opens the login URL, reports which fields it finds
   python tools/portal_login.py otp <portal> <code>     # type an emailed one-time code into the waiting tab
+  python tools/portal_login.py fill-pw <portal>        # stored password into the open tab's password fields (no submit)
   python tools/portal_login.py forget <portal>         # delete the stored credential
+  python tools/portal_login.py set-default             # the shared job-portal password (hidden prompt), used when a portal has none
+  python tools/portal_login.py ensure <portal> [...]   # log in; no account -> create it (required terms only, Gmail
+                                                       # verification link opened); existing account -> reset
+  python tools/portal_login.py ensure-url <url> [...]  # register an unknown portal from a job/apply URL, then ensure
+  python tools/portal_login.py signup <portal>         # only the account-creation step
   python tools/portal_login.py reset <portal> [...]    # forgot-password -> reset mail in Gmail (job Chrome) ->
                                                        # new generated password saved to Credential Manager -> login
                                                        # (candidate-authorised 2026-11-19; password never printed)
@@ -80,6 +86,10 @@ PRESETS = {
         "open": "[data-automation-id=SignInWithEmailButton], [data-automation-id=utilityButtonSignIn], "
                 "[data-automation-id=signInLink]",
         "logged_out": "[data-automation-id=utilityButtonSignIn], [data-automation-id=SignInWithEmailButton]",
+        "signup_link": "[data-automation-id=createAccountLink]",
+        "signup_submit": "[data-automation-id=click_filter][aria-label*='Create Account' i], [data-automation-id=click_filter][aria-label*='Cr' i], "
+                         "[data-automation-id=createAccountSubmitButton]",
+        "signup_consent": "[data-automation-id=createAccountCheckbox]",
         "newpass_submit": "[data-automation-id=click_filter][aria-label*='Submit' i], [data-automation-id=click_filter][aria-label*='Soumettre' i], "
                           "[data-automation-id=click_filter][aria-label*='Reset' i], [data-automation-id=click_filter][aria-label*='initialiser' i]",
     },
@@ -128,12 +138,15 @@ def _keyring():
         sys.exit("missing package: pip install keyring")
 
 
+DEFAULT_CRED = "_default"  # the candidate's shared job-portal password (`set-default`), used when a portal has none of its own
+
+
 def has_secret(p: dict) -> bool:
-    return bool(_keyring().get_password(SERVICE, p["credential"]))
+    return bool(_keyring().get_password(SERVICE, p["credential"]) or _keyring().get_password(SERVICE, DEFAULT_CRED))
 
 
 def secret(p: dict) -> str:
-    return _keyring().get_password(SERVICE, p["credential"]) or ""
+    return _keyring().get_password(SERVICE, p["credential"]) or _keyring().get_password(SERVICE, DEFAULT_CRED) or ""
 
 
 # ---------------------------------------------------------------- the job Chrome
@@ -227,6 +240,29 @@ def button(page, rx: re.Pattern):
         except Exception:
             continue
     return None
+
+
+RETAIN_RX = re.compile(r"uniquement pour le poste|only for (the|this) (position|job)", re.I)
+UNDERSTAND_RX = re.compile(r"^\s*(je comprends|i understand)\s*$", re.I)
+
+
+def retention_consent(page) -> None:
+    """iCIMS e-mail step: a required data-retention choice plus an 'I understand' box.
+    Picks the most private option (keep data for this application only), never the talent community."""
+    time.sleep(1.5)
+    for fr in frames(page):
+        try:
+            for s in fr.locator("select").all():
+                if not s.is_visible():
+                    continue
+                opts = [o for o in s.locator("option").all_inner_texts() if RETAIN_RX.search(o)]
+                if opts:
+                    s.select_option(label=opts[0])
+            box = fr.get_by_label(UNDERSTAND_RX)
+            if box.count() and box.first.is_visible() and not box.first.is_checked():
+                box.first.check()
+        except Exception:
+            continue
 
 
 def wait_for(fn, seconds: float, step: float = 0.4):
@@ -358,9 +394,16 @@ def do_login(br: Browser, name: str, p: dict) -> tuple[str, str]:
         user = visible(page, p.get("user", USER_SEL))
         if user and account(p):  # some forms ask for the e-mail before offering the provider button
             user.fill(account(p))
+            user.press("Tab")
+            retention_consent(page)
             nb = button(page, NEXT_RX) or button(page, SUBMIT_RX)
-            nb.click() if nb else user.press("Enter")
-        b = wait_for(lambda: button(page, re.compile(p["sso"], re.I)), 12)
+            try:
+                nb.click(timeout=10000) if nb else user.press("Enter")
+            except Exception:
+                return "error", "next button stayed disabled (unhandled required field)"
+        b = wait_for(lambda: button(page, re.compile(p["sso"], re.I)) or captcha(page), 12)
+        if b is True:
+            return "captcha", "after e-mail step: solve it in the job Chrome, then rerun"
         if not b:
             return "form-not-found", "SSO button not found"
         b.click()
@@ -471,6 +514,30 @@ def do_otp(br: Browser, name: str, p: dict, code: str) -> tuple[str, str]:
         b.click()
     res = wait_for(lambda: "ok" if signed_in(page, p) and not otp_waiting(page) else None, 20)
     return ("ok", "") if res else ("error", error_text(page) or "code not accepted (expired?)")
+
+
+def do_fill_pw(br: Browser, name: str, p: dict) -> tuple[str, str]:
+    """Fill the stored password into every visible password field of the open tab on the portal's host (registration
+    forms that appear only mid-flow, e.g. Siemens Avature after the CV upload). Does not submit; Claude fills the rest."""
+    host = re.sub(r"^https?://([^/]+).*", r"\1", p["login_url"]).split(".", 1)[-1]
+    pages = [pg for pg in br.ctx.pages if host in (pg.url or "")]
+    if not pages:
+        return "error", f"no open tab on {host}"
+    pw = secret(p)
+    if not pw:
+        return "no-credential", ""
+    # the script's own login tabs may also be open: a registration form has password + confirmation, so take the tab
+    # with the most visible password fields (newest first on a tie)
+    fields = []
+    for page in reversed(pages):
+        f = [x for fr in frames(page) for x in fr.locator(PASS_SEL).all() if x.is_visible()]
+        if len(f) > len(fields):
+            fields = f
+    if not fields:
+        return "form-not-found", "no visible password field"
+    for f in fields:
+        f.fill(pw)
+    return "ok", f"{len(fields)} field(s) filled, not submitted"
 
 
 # ---------------------------------------------------------------- password reset through Gmail
@@ -675,6 +742,181 @@ def do_reset(br: Browser, name: str, p: dict, emails: list[str]) -> tuple[str, s
     return "no-reset-mail", " ".join(tried) + " (no account with these e-mails, or the mail is slow)"
 
 
+# ---------------------------------------------------------------- account creation (candidate-authorised 2026-11-20)
+CREATE_RX = re.compile(r"create (an |your )?account|sign ?up|^\s*register|cr[ée]er (un |mon |votre )?compte|inscri|new user|"
+                       r"nouvel utilisateur|pas (encore )?de compte|don.t have an account|new candidate|nouveau candidat", re.I)
+CREATE_SUBMIT_RX = re.compile(r"^\s*(create( an| my)? account|cr[ée]er( mon| un)? compte|register|s.inscrire|inscription|sign ?up|"
+                              r"submit|soumettre|valider|continuer|continue|next|suivant)\s*$", re.I)
+EXISTS_RX = re.compile(r"already (exists|registered|in use|taken)|d[ée]j[àa] (utilis|enregistr|associ|existant)|existe d[ée]j[àa]|"
+                       r"account with this e-?mail", re.I)
+CONSENT_RX = re.compile(r"terms|conditions|privacy|confidentialit|donn[ée]es personnelles|rgpd|gdpr|j.accepte|i (agree|accept)|"
+                        r"acknowledge|j.ai lu|read and", re.I)
+MARKETING_RX = re.compile(r"newsletter|marketing|promotion|job alert|alerte|sms|partenaires|partners|talent ?(pool|community)|"
+                          r"vivier|similar (jobs|offers)|offres similaires", re.I)
+LABEL_JS = ("e => { const t = (e.labels && e.labels.length ? e.labels[0].innerText : '') || e.getAttribute('aria-label') || "
+            "e.placeholder || ''; const box = e.closest('label, [class*=field], [class*=Field], div'); "
+            "return (t + ' | ' + (e.name || '') + ' ' + (e.id || '') + ' | ' + (box ? box.innerText.slice(0, 200) : '')).toLowerCase(); }")
+
+
+def _names() -> tuple[str, str]:
+    try:
+        prof = json.loads(PROFILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        prof = {}
+    return prof.get("first_name", "Rishikesh"), prof.get("last_name", "Sudheer")
+
+
+def _vis_inputs(page, sel: str):
+    out = []
+    for fr in frames(page):
+        try:
+            loc = fr.locator(sel)
+            out += [loc.nth(i) for i in range(min(loc.count(), 30)) if loc.nth(i).is_visible()]
+        except Exception:
+            continue
+    return out
+
+
+def do_signup(br: Browser, name: str, p: dict) -> tuple[str, str]:
+    """Create a candidate account: e-mail = account(p), password = the stored one. Only required terms/privacy boxes
+    are ticked (never marketing). A captcha is left to the candidate; a verification mail is opened from Gmail."""
+    email, pw = account(p), secret(p)
+    if not email or not pw:
+        return "no-credential", "run: python tools/portal_login.py set-default"
+    host = re.sub(r"^https?://([^/]+).*", r"\1", p.get("signup_url") or p["login_url"])
+    hint = host.split(".")[0] if ("myworkdayjobs" in host or "successfactors" in host) else ".".join(host.split(".")[-2:])
+    before = set(mail_links(br, email, "newer_than:1h", hint))
+    page = br.ctx.new_page()
+    page.goto(p.get("signup_url") or p["login_url"], wait_until="domcontentloaded", timeout=45000)
+    prepare(page, p, open_form=True)
+    if not p.get("signup_url"):
+        link = wait_for(lambda: (visible(page, p["signup_link"]) if p.get("signup_link") else None) or button(page, CREATE_RX), 12)
+        if not link:
+            return "form-not-found", f"no create-account link on {page.url[:70]}"
+        link.click()
+    if not wait_for(lambda: visible(page, PASS_SEL), 15):
+        return "captcha" if captcha(page) else "form-not-found", "no password field on the sign-up form"
+    page.wait_for_timeout(800)
+    first, last = _names()
+    filled = []
+    for el in _vis_inputs(page, "input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]):not([type=file])"):
+        try:
+            if el.input_value():
+                continue
+            t = (el.get_attribute("type") or "text").lower()
+            lab = el.evaluate(LABEL_JS)
+            head = lab.split(" | ")[0] + " " + lab.split(" | ")[1]
+            if t == "password":
+                val = pw
+            elif t == "email" or re.search(r"e-?mail|courriel|username|identifiant|login", head):
+                val = email
+            elif re.search(r"first|pr[ée]nom|given|fname", head):
+                val = first
+            elif re.search(r"last|family|surname|lname|\bnom\b|^nom", head):
+                val = last
+            else:
+                continue
+            el.click()
+            el.press_sequentially(val, delay=25)  # real keys: SuccessFactors/Workday validate on keyup
+            filled.append("password" if t == "password" else re.sub(r"\W+", "_", head.strip())[:20])
+        except Exception:
+            continue
+    pw = ""
+    ticked = []
+    if p.get("signup_consent"):
+        cb = visible(page, p["signup_consent"])
+        if cb:
+            cb.click()
+            ticked.append("terms")
+    for cb in _vis_inputs(page, "input[type=checkbox]"):
+        try:
+            if cb.is_checked():
+                continue
+            lab = cb.evaluate(LABEL_JS)
+            if CONSENT_RX.search(lab) and not MARKETING_RX.search(lab):
+                cb.check()
+                ticked.append(lab.split(" | ")[0][:30])
+        except Exception:
+            continue
+    if captcha(page):
+        return "captcha", "sign-up form filled; solve the captcha and submit (tab left open)"
+    sb = (visible(page, p["signup_submit"]) if p.get("signup_submit") else None) or button(page, CREATE_SUBMIT_RX) \
+        or visible(page, "form:has(input[type=password]) button[type=submit], form:has(input[type=password]) input[type=submit]")
+    if not sb:
+        return "form-not-found", f"no submit button (filled: {', '.join(filled)})"
+    sb.click()
+    page.wait_for_timeout(6000)
+    body = ""
+    try:
+        body = page.inner_text("body", timeout=3000)
+    except Exception:
+        pass
+    if EXISTS_RX.search(body):
+        return "exists", "account already exists"
+    if captcha(page):
+        return "captcha", "after submitting the sign-up form (tab left open)"
+    if otp_waiting(page):
+        return "code", "emailed code expected: read it from Gmail, then `otp`"
+    if signed_in(page, p) and not visible(page, PASS_SEL):
+        page.close()
+        return "ok", "account created"
+    err = error_text(page)
+    if err and visible(page, PASS_SEL):
+        return "error", f"sign-up refused: {err} (filled: {', '.join(filled)}; ticked: {', '.join(ticked) or '-'})"
+    # most portals now mail an activation link
+    link = wait_for(lambda: next((l for l in mail_links(br, email, "newer_than:1h", hint) if l not in before), None), 150, step=15)
+    if link:
+        vp = br.ctx.new_page()
+        vp.goto(link, wait_until="domcontentloaded", timeout=45000)
+        vp.wait_for_timeout(4000)
+        vp.close()
+        return "ok", "account created, e-mail verified"
+    return "submitted", "sign-up sent; no verification mail seen yet"
+
+
+def do_ensure(br: Browser, name: str, p: dict) -> tuple[str, str]:
+    """Signed in afterwards, whatever it takes: log in -> create the account -> (existing account, other password) reset."""
+    res, detail = do_login(br, name, p)
+    if res in ("ok", "already", "captcha", "code"):
+        return res, detail
+    sres, sdetail = do_signup(br, name, p)
+    if sres in ("ok", "submitted"):
+        lres, ldetail = do_login(br, name, p)
+        return (lres if lres in ("ok", "already") else "created-login-" + lres), (sdetail + " " + ldetail).strip()
+    if sres in ("exists", "form-not-found", "error") or res == "error":
+        prof = json.loads(PROFILE.read_text(encoding="utf-8"))
+        emails = [account(p)] + [e for e in (prof.get("email", ""), prof.get("workday_account", "")) if e and e != account(p)]
+        rres, rdetail = do_reset(br, name, p, emails)
+        return rres, f"login {res}; sign-up {sres}; reset: {rdetail}".strip()
+    return sres, f"login {res} ({detail}); sign-up: {sdetail}"
+
+
+def portal_from_url(cfg: dict, url: str) -> str:
+    """Register an unknown portal from any of its URLs; returns its config name."""
+    u = urllib.parse.urlparse(url)
+    host, q = u.netloc.lower(), urllib.parse.parse_qs(u.query)
+    if "myworkdayjobs" in host:
+        site = [x for x in u.path.split("/") if x and not re.fullmatch(r"[a-z]{2}-[A-Z]{2}", x)][:1]
+        name, entry = "workday-" + host.split(".")[0], {"preset": "workday", "account": "workday_account",
+                                                         "login_url": f"https://{host}/{site[0] if site else ''}/login"}
+    elif "successfactors" in host:
+        co = (q.get("company") or ["x"])[0]
+        name, entry = "sf-" + co.lower(), {"preset": "successfactors", "account": "workday_account",
+                                           "login_url": f"https://{host}/career?company={co}&navBarLevel=MY_PROFILE"}
+    elif "talent-soft" in host:
+        name, entry = "talentsoft-" + host.split(".")[0].replace("-career", ""), {"preset": "talentsoft", "account": "workday_account", "login_url": url}
+    else:
+        parts = host.removeprefix("www.").split(".")
+        name, entry = parts[-2] if len(parts) > 1 else parts[0], {"preset": "generic", "account": "workday_account", "login_url": url}
+    for n, e in cfg["portals"].items():
+        if urllib.parse.urlparse(e.get("login_url", "")).netloc.lower() == host and (
+                "successfactors" not in host or name == n):
+            return n
+    cfg["portals"].setdefault(name, entry)
+    CFG_PATH.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return name
+
+
 def main(argv: list[str]) -> int:
     jobsdb.utf8_out()
     if not argv or argv[0] in ("-h", "--help"):
@@ -712,6 +954,17 @@ def main(argv: list[str]) -> int:
                 _keyring().set_password(SERVICE, p["credential"], pw)
                 print(f"{n}: saved to Windows Credential Manager as {SERVICE}/{p['credential']}")
         return 0
+    if cmd == "set-default":
+        pw = getpass.getpass("shared job-portal password (hidden; stored only in Windows Credential Manager): ")
+        if pw:
+            _keyring().set_password(SERVICE, DEFAULT_CRED, pw)
+            print(f"saved as {SERVICE}/{DEFAULT_CRED}; used by every portal without its own credential")
+        return 0
+    if cmd == "ensure-url":
+        names = [portal_from_url(cfg, u) for u in names]
+        cfg = load_cfg()
+        print("portals: " + " ".join(names))
+        cmd = "ensure"
     if cmd == "forget":
         for n in names:
             p = portal_cfg(cfg, n)
@@ -737,16 +990,18 @@ def main(argv: list[str]) -> int:
             print("no stored credentials yet: python tools/portal_login.py set <portal>")
             return 0
         cmd = "login"
-    if cmd in ("login", "status", "test", "otp"):
+    if cmd in ("login", "status", "test", "otp", "ensure", "signup", "fill-pw"):
         if not names:
             print(f"usage: portal_login.py {cmd} <portal> ...")
             return 1
         br = Browser(cfg)
         try:
-            if cmd == "otp":
+            if cmd in ("otp", "fill-pw"):
                 p = portal_cfg(cfg, names[0])
-                res, detail = do_otp(br, names[0], p, names[1] if len(names) > 1 else "")
-                record(names[0], res, detail)
+                res, detail = (do_otp(br, names[0], p, names[1] if len(names) > 1 else "") if cmd == "otp"
+                               else do_fill_pw(br, names[0], p))
+                if cmd == "otp":  # fill-pw is not a login result
+                    record(names[0], res, detail)
                 print(f"{names[0]}: {res}" + (f" ({detail})" if detail else ""))
                 return 0 if res == "ok" else 2
             worst = 0
@@ -756,7 +1011,9 @@ def main(argv: list[str]) -> int:
                     print(f"{n}: {do_test(br, n, p)}")
                     continue
                 try:
-                    res, detail = (do_login if cmd == "login" else do_status)(br, n, p)
+                    # `login` self-heals (candidate, 2026-11-20): a failed login creates the account or resets the password
+                    fn = {"login": do_ensure, "status": do_status, "ensure": do_ensure, "signup": do_signup}[cmd]
+                    res, detail = fn(br, n, p)
                 except Exception as e:  # one portal failing must not stop the others
                     res, detail = "error", str(e).splitlines()[0][:100]
                 record(n, "ok" if res == "already" else res, detail)

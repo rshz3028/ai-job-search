@@ -14,7 +14,7 @@ The candidate can say "stop", "pause" or give a new limit at any time. That alwa
 
 ## Setup (once per run)
 1. Read `trackers/session_claims.md` and claim a line `autopilot | <session> | running (<date>)`. Never take a job from a site another session has claimed. Pick a different job instead.
-2. Rules that stay in force: deal-breakers in `CLAUDE.md`, skip/queue rules in `10-screening-answers.md` ("Unattended runs"), the project-module rules (`11-project-modules.md`, BMS left out), and the Verification Checklist for every CV and letter.
+2. Rules that stay in force: deal-breakers in `CLAUDE.md`, skip/queue rules in `10-screening-answers.md` ("Unattended runs"), the project-module rules (`11-project-modules.md`; BMS module allowed, see rule 6 there), and the Verification Checklist for every CV and letter.
 
 ## The loop (inline: no subagents, candidate 2026-11-16)
 Everything runs in this session, so keep every step to one compact call (`docs/apply_playbook.md` token rules): `tools/app.py` for documents and records, `ff.all` / `ff.state` / `ff.wait` instead of screenshots, one result line per job.
@@ -22,8 +22,8 @@ Everything runs in this session, so keep every step to one compact call (`docs/a
 Repeat:
 1. **Pick.** `python tools/pipeline.py next --limit 3` gives `fit` postings from `data/jobs.db` (score order, already-applied ones synced out from the tracker). Take the first one that is not claimed by another session. Pipeline reference: `docs/PIPELINE.md`.
 2. **Refill when empty.** `python tools/pipeline.py refill` (stage I keywords + blanket search, stage II rank; run it in the background). Add browser-only boards with `search_all.py ingest`, then `pipeline.py rank`. If a full refill still gives no `fit` posting, stop (see Stop conditions).
-3. **Draft** with `docs/apply_playbook.md` A (ends in `python tools/app.py draft <spec.json>` → `DRAFTED ...`, then `pipeline.py mark <id> drafted`). On a skip, `python tools/pipeline.py mark <id> skipped "<reason>"` and go to step 1.
-4. **Submit** with playbook B, unless `draft` was given. Login-gated sites: `python tools/portal_login.py login <portal>` first (playbook B4). Ends in `python tools/app.py done ...` (`SUBMITTED`) or `python tools/app.py queue ...` (`QUEUED`: CAPTCHA, missing credential, Easy Apply, unknown question), then `pipeline.py mark <id> applied|queued`. Email-channel jobs go to `email_applications/<Company>_<role>/` and count as queued.
+3. **Draft** with `docs/apply_playbook.md` A (ends in `python tools/app.py draft <spec.json> --id <id>` → `DRAFTED ...`; the `--id` also marks the posting drafted). On a skip, `python tools/pipeline.py mark <id> skipped "<reason>"` and go to step 1.
+4. **Submit** with playbook B, unless `draft` was given. Login-gated sites: `python tools/portal_login.py login <portal>` first (playbook B4). Ends in `python tools/app.py done ...` (`SUBMITTED`) or `python tools/app.py queue ...` (`QUEUED`: CAPTCHA, missing credential, Easy Apply, unknown question), each with `--id <id>` so the posting is marked applied|queued in the same call. Email-channel jobs go to `email_applications/<Company>_<role>/` and count as queued.
 5. **Log** the one result line, then continue at step 1. Do not re-read the documents or re-check the tracker: the tools recorded it.
 
 Every 5 applications, run `python tools/split_tracker.py | tail -8` and print one status line (sent / queued / skipped so far). Then continue without waiting.

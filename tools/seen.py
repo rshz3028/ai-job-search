@@ -153,6 +153,7 @@ class Lookup:
         idx = build() if stale() else json.loads(CACHE.read_text(encoding="utf-8"))
         self.recs = idx["recs"]
         self.excl = idx["excl"]
+        self._excl_res = [(e, re.compile(rf"\b{re.escape(e)}\b")) for e in self.excl if e]  # same order as excl
         self.by_id, self.by_co = {}, {}
         for i, r in enumerate(self.recs):
             for j in r["ids"]:
@@ -168,8 +169,8 @@ class Lookup:
         if hits:
             return "id", self.recs[self._best(hits)]
         fc = fold(company)
-        for e in self.excl:
-            if e and (e == fc or re.search(rf"\b{re.escape(e)}\b", fc)):
+        for e, rx in self._excl_res:
+            if e == fc or rx.search(fc):
                 return "excluded", {"s": "excluded", "why": f"excluded employer '{e}'", "lbl": company}
         tt = set(t_toks(title))
         if not tt:

@@ -34,14 +34,19 @@ def last():
         return None
 
 
+def status_line() -> str:
+    """The `status` output: "fresh: ..." when both inboxes were checked under FRESH_HOURS ago, else "due: ..."."""
+    t, now = last(), time.time()
+    if t and now - t < FRESH_HOURS * 3600:
+        return f"fresh: last check {time.strftime('%Y-%m-%d %H:%M', time.localtime(t))} ({(now - t) / 3600:.1f} h ago), skip"
+    return "due" + (f": last check {time.strftime('%Y-%m-%d %H:%M', time.localtime(t))}" if t else ": never checked")
+
+
 def main(cmd):
     t = last()
     now = time.time()
     if cmd == "status":
-        if t and now - t < FRESH_HOURS * 3600:
-            print(f"fresh: last check {time.strftime('%Y-%m-%d %H:%M', time.localtime(t))} ({(now - t) / 3600:.1f} h ago), skip")
-        else:
-            print("due" + (f": last check {time.strftime('%Y-%m-%d %H:%M', time.localtime(t))}" if t else ": never checked"))
+        print(status_line())
     elif cmd in ("query", "url"):
         since = int((t - 3600) if t else now - DEFAULT_LOOKBACK_H * 3600)
         q = f"after:{since} -in:sent -in:drafts -category:social -from:({' OR '.join(NOISE)})"

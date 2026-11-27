@@ -34,7 +34,7 @@ Generic addresses are fine: open with "Bonjour," / "Dear Hiring Team," and ask i
 - **Subject:** `Candidature <role short> (<ref if any>) - Rishikesh Sudheer` / `Application: <role short> (<ref>) - Rishikesh Sudheer`.
 - **Body, 90-140 words, 3 short paragraphs:**
   1. Applied on <applied_date> via <channel> for <role> at <site>; still very interested.
-  2. Two concrete matches between the posting's main tasks and the work on the submitted CV (use the module titles on that CV, see `11-project-modules.md`). No new claims: every fact must be in the submitted CV or letter, or in `documents/RISHIKESH_PROFILE_EXPORT.md`. The BMS is never mentioned.
+  2. Two concrete matches between the posting's main tasks and the work on the submitted CV (use the module titles on that CV, see `11-project-modules.md`). No new claims: every fact must be in the submitted CV or letter, or in `documents/RISHIKESH_PROFILE_EXPORT.md`. The BMS may be named only as on the CV (designed, modeled and validated in Simulink, soldered).
   3. Available immediately for 4-6 months on site, internship agreement with ESIGELEC; CV attached; glad to talk.
 - Closing: `Sincèrement,` / `Sincerely,` then `Rishikesh Sudheer`, `<phone from profile.local.json>`, `linkedin.com/in/rishikesh-sudheer-31977522a`.
 - Style per `03-writing-style.md`: no em-dashes, no clichés, no gaps or hedges, no "I hope this email finds you well", and do not ask whether the application was received.

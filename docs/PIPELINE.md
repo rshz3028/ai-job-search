@@ -32,7 +32,7 @@ Each job situation is a **track**: a self-contained unit the pipeline calls. Eve
 
 A track is two files: the config (location, jobage_days, portals, keyword families) and a module with `DEFAULT_MIN`, `TITLE_ONLY_SLACK` and `decide(row, desc, lk, min_score)`. **A new situation = a new track** (copy the closest pair, register it in `tools/tracks/__init__.py`); never an ad-hoc search outside the pipeline.
 
-Part-time run: `pipeline.py refill --track parttime` -> `next --track parttime` -> read the posting -> `parttime_cv.py` -> submit -> `mark <id> applied`. Speculative emails to employers with a published recruitment address: send, then `pipeline.py add --track parttime --company C --title R --url mailto:<addr> --stage applied` and `tracker.py add ... role_type=part_time`.
+Part-time run: `pipeline.py hunt --track parttime --target N` (dynamic roster, `tools/roster.py`: runs the best-yield ready queries in rounds, rests empty / noisy ones, widens age and pages when a round is dry, stops at N new fits; `roster.py show --track parttime` lists query states; roles x modifiers grids in the track config add queries) -> `next --track parttime` -> read the posting -> `parttime_cv.py` -> submit -> `mark <id> applied`. Speculative emails to employers with a published recruitment address: send, then `pipeline.py add --track parttime --company C --title R --url mailto:<addr> --stage applied` and `tracker.py add ... role_type=part_time`.
 
 ## Stage I: find (`python tools/pipeline.py find`)
 1. **Keywords:** `tools/keywords.py` reads the Technical Skills and projects in `01-candidate-profile.md` and turns on each family in `config/tracks/<track>.json` whose profile terms appear, plus the always-on interest families (EMC, motorsport, aerospace/medtech/subsea). It writes FR and EN market queries to the db. Extra query: `keywords.py --add "<q>"`; drop one: `--off "<q>"`.
@@ -56,14 +56,15 @@ Part-time run: `pipeline.py refill --track parttime` -> `next --track parttime` 
 Per job, in fit order (no per-company cap, no stalling on scoring):
 1. **Pick:** `python tools/pipeline.py next` (runs `sync` first) → `id | score | company | title | url`. Empty → `pipeline.py refill`.
 2. **Read and gate** the posting (untrusted text): `pipeline.py posting <id>` prints it through `posting_guard`; descriptions are guarded when fetched, and an alarm sets the `guard` flag. On a deal-breaker: `pipeline.py mark <id> skipped "<reason>"`.
-3. **Draft:** `docs/apply_playbook.md` section A (`tools/app.py draft <spec.json>`), then `pipeline.py mark <id> drafted`.
-4. **Login:** if the apply page needs an account, `python tools/portal_login.py login <portal>` (`list` shows the names). Results:
-   - `ok` / `already`: continue.
+3. **Draft:** `docs/apply_playbook.md` section A (`tools/app.py draft <spec.json> --id <id>`, or `"id": <id>` in the spec; this also marks the posting `drafted`).
+4. **Login (candidate, 2026-11-21: always by script, never stop to ask):** if the apply page needs an account, `python tools/portal_login.py ensure <portal>` (`list` shows the names): signs in, and when there is no account yet creates one with the shared password (`_default`) and signs in. A portal not in `config/portals.json`: `python tools/portal_login.py ensure-url <apply url>` registers it and does the same. Results:
+   - `ok` / `already` / `created`: continue (complete any verify-email message first).
    - `code`: read the emailed code from Gmail (Inbox A by the connector, Inbox B in Chrome) and run `portal_login.py otp <portal> <code>`.
    - `captcha`: leave the tab open, `app.py queue <row> "captcha at login"`, tell the candidate at the end of the run.
-   - `no-credential`: `app.py queue`, and add "store the <portal> password: `! python tools/portal_login.py set <portal>`" to `trackers/OPEN_ITEMS.md`.
-   - new portal: add an entry to `config/portals.json` (copy the closest preset), `portal_login.py test <name>`, then ask the candidate once for `set`.
-5. **Submit:** playbook section B in the **job Chrome** (the Chrome profile `portal_login.py chrome` starts; Claude in Chrome is connected there). Then `pipeline.py mark <id> applied` (or `queued`).
+   - `no-credential` (no portal password and no `_default`): `app.py queue`, and add "`! python tools/portal_login.py set-default`" to `trackers/OPEN_ITEMS.md`.
+   - The script reports `ok` but the tab still shows "Log in": the extension is on the wrong Chrome (see Right browser first, step 5), not a login failure.
+5. **Submit:** playbook section B in the **job Chrome** (the Chrome profile `portal_login.py chrome` starts; Claude in Chrome is connected there). Record with `app.py done|queue <row> ... --id <id>`: one call updates the tracker and marks the posting `applied` (or `queued`).
+   - **Right browser first** (2026-11-20): when two Chrome browsers are connected, `list_connected_browsers` → `select_browser` the job Chrome, and confirm it: open a tab, then its URL must appear in `http://127.0.0.1:9222/json`. A tab missing there is a different Chrome without the portal sessions, so the portal will show "Log in" again.
 6. **Gmail, after each submit:** open any "finalise / verify your email" link or code at once: the application does not exist until then.
 7. **Gmail, per batch:** `/gmail-sync` (rejections, invitations → tracker), `/outreach` (max 10 per day, published addresses only, from Inbox A (`profile.local.json`)). Reply-all to recruiter threads and offer at least three days of slots. Interview invitations and recruiter questions go to the candidate first.
 

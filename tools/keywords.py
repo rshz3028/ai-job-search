@@ -9,7 +9,8 @@
 Tracks (tools/tracks): internship (default), parttime. Each track's families live in config/tracks/<track>.json.
 Profile: .claude/skills/job-application-assistant/01-candidate-profile.md (Technical Skills + projects); a family
 is on when one of its 'profile' terms appears there, or when it has "always": true.
-Queries are stored, not run: tools/search_all.py runs them on every portal of the track.
+Queries are stored, not run: tools/search_all.py runs them on every portal of the track, and tools/roster.py
+picks which ones run next from their yield (search_runs + ranked postings).
 """
 from __future__ import annotations
 
@@ -40,6 +41,15 @@ def profile_terms(text: str) -> list[str]:
     return list(dict.fromkeys(terms))
 
 
+def family_queries(fam: dict) -> list[tuple[str, str]]:
+    """(lang, query) pairs of one family: its literal en/fr lists, plus the grid roles x mods per language
+    ({"grid": {"fr": {"roles": [...], "mods": [...]}}}) so one family line can open dozens of queries."""
+    out = [(lang, q) for lang in ("en", "fr") for q in fam.get(lang, [])]
+    for lang, g in (fam.get("grid") or {}).items():
+        out += [(lang, f"{r} {m}".strip()) for r in g.get("roles", []) for m in (g.get("mods") or [""])]
+    return list(dict.fromkeys(out))
+
+
 def build(con, track: str) -> list[tuple]:
     text = PROFILE.read_text(encoding="utf-8").lower()
     cfg = tracks.config(track)
@@ -49,9 +59,8 @@ def build(con, track: str) -> list[tuple]:
         if not (hit or fam.get("always")):
             continue
         src = "profile:" + ",".join(hit[:4]) if hit else "target scope"
-        for lang in ("en", "fr"):
-            for q in fam.get(lang, []):
-                rows.append((q, fam["name"], lang, int(fam.get("weight", 5)), src))
+        for lang, q in family_queries(fam):
+            rows.append((q, fam["name"], lang, int(fam.get("weight", 5)), src))
     # keep manual queries and deactivations; replace this track's generated ones
     con.execute("DELETE FROM keywords WHERE source NOT LIKE 'manual%' AND active=1 AND track=?", (track,))
     for q, fam, lang, w, src in rows:

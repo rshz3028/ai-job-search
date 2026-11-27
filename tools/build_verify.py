@@ -87,6 +87,8 @@ def main(argv):
             results.append((closing in t, f"letter closing '{closing}'", "missing: letter clipped"))
             dash = [p for p in data.get("paragraphs", []) if "—" in p or "–" in p]
             results.append((not dash, "letter prose has no long dashes", f"{len(dash)} paragraph(s)"))
+            biling = [p for p in data.get("paragraphs", []) if re.search(r"bilingu", p, re.I)]
+            results.append((not biling, "letter has no bilingual line (CLAUDE.md rule 4)", biling[0][:80] if biling else ""))
         alltext = autodoc.norm(json.dumps(data, ensure_ascii=False))
         banned = [rx for rx in autodoc.BANNED if re.search(autodoc.norm(rx), alltext)]
         results.append((not banned, f"{kind} no banned/unclaimed terms", ", ".join(banned)))

@@ -2,10 +2,13 @@
 """One-call application steps: replaces the inline Python / heredoc scripts written per job.
 
   python tools/app.py like "<keywords>" [--lang fr|en]   # 3 closest past applied documents (base names)
-  python tools/app.py draft <spec.json> [--keep]         # copy + patch + build_verify + archive + tracker add
+  python tools/app.py draft <spec.json> [--keep] [--id N]  # copy + patch + build_verify + archive + tracker add
                                                          # --keep: reuse the already-written JSONs (after Edit fixes)
-  python tools/app.py done <row> <site> "<confirmation>" [--form "<answers given>"] [--url <apply url>]
-  python tools/app.py queue <row> "<reason>"             # manual_apply_queue.md + tracker note
+  python tools/app.py done <row> <site> "<confirmation>" [--form "<answers given>"] [--url <apply url>] [--id N]
+  python tools/app.py queue <row> "<reason>" [--id N]    # manual_apply_queue.md + tracker note
+
+--id N (or "id": N in the draft spec) = the data/jobs.db posting id from `pipeline.py next`: the same call also
+runs `pipeline.py mark N drafted|applied|queued`, so no separate mark step is needed.
 
 draft spec (JSON; every key except base/company/role/from optional):
   {"base": "acme_stage_embedded", "company": "Acme", "role": "<posting title>", "from": "<past base>",
@@ -42,6 +45,40 @@ QUEUE = ROOT / "documents" / "manual_apply_queue.md"
 def die(msg):
     print("ERROR", msg)
     sys.exit(2)
+
+
+def pop_opt(args, flag):
+    """Remove `flag value` from args in place and return value (None when absent)."""
+    if flag not in args:
+        return None
+    i = args.index(flag)
+    if i + 1 >= len(args):
+        die(f"{flag} needs a value")
+    v = args[i + 1]
+    del args[i:i + 2]
+    return v
+
+
+def mark_db(pid, what, reason=""):
+    """Also move posting <pid> in data/jobs.db (saves the separate `pipeline.py mark` call).
+    Never downgrades: drafted is not applied over applied / queued / closed. A db problem only warns."""
+    if pid in (None, ""):
+        return
+    try:
+        import jobsdb
+        import pipeline
+        con = jobsdb.connect()
+        try:
+            r = con.execute("SELECT stage FROM postings WHERE id=?", (int(pid),)).fetchone()
+            if r and what == "drafted" and r["stage"] in ("applied", "queued", "closed"):
+                print(f"db {pid}: stays {r['stage']}")
+                return
+            pipeline.mark(con, int(pid), what, reason)
+        finally:
+            con.close()
+    except Exception as e:  # noqa: BLE001 - the tracker record above already succeeded
+        print(f"WARN db mark {pid} {what} failed: {type(e).__name__}: {str(e)[:120]}; "
+              f"run python tools/pipeline.py mark {pid} {what}")
 
 
 def set_path(doc, dotted, value):
@@ -105,7 +142,11 @@ def cmd_draft(args):
         die("usage: draft <spec.json>")
     keep = "--keep" in args
     args = [a for a in args if a != "--keep"]
+    pid = pop_opt(args, "--id")
+    if not args:
+        die("usage: draft <spec.json>")
     spec = json.loads(Path(args[0]).read_text(encoding="utf-8-sig"))
+    pid = pid or spec.get("id")
     for k in ("base", "company", "role", "from"):
         if not spec.get(k):
             die(f"spec needs {k!r}")
@@ -155,7 +196,7 @@ def cmd_draft(args):
     if r.returncode or not any(l.startswith("RESULT ok") for l in out):
         tail = "" if fails else " | " + (r.stderr.strip().splitlines() or ["?"])[-1][:200]
         print(f"DRAFT FAIL {base}: fix {rel(d_cv)} / {rel(d_co)} with Edit, then "
-              f"python tools/app.py draft {args[0]} --keep{tail}")
+              f"python tools/app.py draft {args[0]} --keep{f' --id {pid}' if pid and not spec.get('id') else ''}{tail}")
         sys.exit(1)
     # A rebuild (--keep, or a rerun) must not add a second row for the same CV file.
     h, recs, _, _ = tracker.load()
@@ -165,6 +206,7 @@ def cmd_draft(args):
     if existing:
         print(f"DRAFTED {spec['company']} | row {existing} (rebuilt) | {deliv.removeprefix('delivery: ').replace(chr(92), '/')} "
               f"| PDFs: Read once for layout")
+        mark_db(pid, "drafted")
         return
     buf = io.StringIO()
     with redirect_stdout(buf):
@@ -175,6 +217,7 @@ def cmd_draft(args):
     row = re.search(r"^\s*added\s+(\d+)", buf.getvalue())
     print(f"DRAFTED {spec['company']} | row {row.group(1) if row else '?'} | {deliv.removeprefix('delivery: ').replace(chr(92), '/')} "
           f"| PDFs: Read once for layout")
+    mark_db(pid, "drafted")
 
 
 def row_dict(n):
@@ -191,17 +234,9 @@ def app_dir(g):
 
 
 def cmd_done(args):
-    form = url = None
-    for flag in ("--form", "--url"):
-        if flag in args:
-            i = args.index(flag)
-            if flag == "--form":
-                form = args[i + 1]
-            else:
-                url = args[i + 1]
-            del args[i:i + 2]
+    form, url, pid = pop_opt(args, "--form"), pop_opt(args, "--url"), pop_opt(args, "--id")
     if len(args) < 3 or not args[0].isdigit():
-        die('usage: done <row> <site> "<confirmation>" [--form "..."] [--url URL]')
+        die('usage: done <row> <site> "<confirmation>" [--form "..."] [--url URL] [--id <posting id>]')
     n, site, conf = int(args[0]), args[1], args[2]
     g = row_dict(n)
     today = dt.date.today().isoformat()
@@ -216,11 +251,13 @@ def cmd_done(args):
         f"- URL: {url or g['source']}\n- Files: {files}\n- Form: {form or 'standard fields from profile.local.json'}\n"
         f"- Confirmation: {conf}\n", encoding="utf-8")
     print(f"SUBMITTED row {n} | {g['company'][:30]} | {site} | {d.relative_to(ROOT).as_posix()}/submission.md")
+    mark_db(pid, "applied")
 
 
 def cmd_queue(args):
+    pid = pop_opt(args, "--id")
     if len(args) < 2 or not args[0].isdigit():
-        die('usage: queue <row> "<reason>"')
+        die('usage: queue <row> "<reason>" [--id <posting id>]')
     n, reason = int(args[0]), " ".join(args[1:])
     g = row_dict(n)
     d = app_dir(g)
@@ -231,6 +268,7 @@ def cmd_queue(args):
     with redirect_stdout(buf):
         tracker.cmd_set([str(n), f"note=queued: {reason[:120]}"])
     print(f"QUEUED row {n} | {g['company'][:30]} | {reason[:80]}")
+    mark_db(pid, "queued", reason)
 
 
 def main():
