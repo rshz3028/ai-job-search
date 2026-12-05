@@ -1,0 +1,5 @@
+{
+  "label": "LinkedIn Easy Apply",
+  "match": "linkedin\\.com",
+  "presets": {}
+}

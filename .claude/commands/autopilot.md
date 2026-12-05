@@ -28,10 +28,12 @@ Repeat:
 
 Every 5 applications, run `python tools/split_tracker.py | tail -8` and print one status line (sent / queued / skipped so far). Then continue without waiting.
 
+**Track maturity.** At setup, if `data/tracks/<track>.recipe.md` exists and says maturity `mature`, read that one-screen recipe instead of the full playbook sections (it lists the loop, the sources that sent, the rules and learned rules). Skip reasons are training data: write the specific cause ("needs CAP pâtisserie", not "bad fit").
+
 ## Stop conditions (the only reasons to stop)
 - The candidate says stop or pause, or the given `N` / `until` limit is reached.
 - No `fit` posting left after a full `pipeline.py refill`.
 - The same tool or site fails 3 times in a row and there is no other site left to switch to.
-- Browser extension or Gmail logged out / not responding (leave everything queued).
+- Browser extension not responding, or `python tools/inbox.py test` failing for every inbox (leave everything queued).
 
-When stopping: mark the claim line `stopped (<reason>)`, run `split_tracker.py`, and give a short table of this run (company, role, score, result: submitted / queued / skipped + reason).
+When stopping: mark the claim line `stopped (<reason>)`, run `split_tracker.py` and `python tools/pipeline.py learn --track <track>` (the self-improving step: new rules, threshold, maturity; report its proposal lines to the candidate), and give a short table of this run (company, role, score, result: submitted / queued / skipped + reason).

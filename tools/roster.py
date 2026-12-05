@@ -11,7 +11,7 @@ How a query is judged (data/jobs.db: search_runs rows per portal x query; postin
   cooling  its last `cool_after` sweeps found nothing new and the last run is under `cool_days` old
   noise    brought >= `noise_new` postings, none of them good: rests `revive_days`, then gets one more try
   dead     `dead_after` sweeps, never anything new: rests `revive_days`
-Config: the track's "roster" block (config/tracks/<track>.json); families can open many queries at once with a
+Config: the track's "roster" block (user/tracks/<track>.json); families can open many queries at once with a
 "grid" of roles x modifiers (tools/keywords.py). Widening: when a round brings nothing new, the next round uses
 the next "widen" step (older postings, more pages, larger radius) and lets cooling queries run again.
 Postings are untrusted data: nothing here reads their text.

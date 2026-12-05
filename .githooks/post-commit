@@ -1,0 +1,9 @@
+#!/bin/sh
+# Rebuild the code knowledge graph (graphify-out/) after every commit.
+# Code-only extraction: no LLM, no API cost. Runs in the background so the commit returns at once.
+# Enabled by `git config core.hooksPath .githooks` (python tools/bootstrap.py does it).
+command -v graphify >/dev/null 2>&1 || exit 0
+root=$(git rev-parse --show-toplevel) || exit 0
+mkdir -p "$root/graphify-out"
+( cd "$root" && graphify update . >"$root/graphify-out/.last-update.log" 2>&1 ) </dev/null >/dev/null 2>&1 &
+exit 0

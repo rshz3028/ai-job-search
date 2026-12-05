@@ -27,7 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CSV_PATH = ROOT / "job_search_tracker.csv"
 STATUSES = {"drafted", "applied", "interview", "offer", "hired", "rejected", "no_response", "offer_declined", "withdrawn"}
-ROLE_TYPES = {"internship", "student_job", "part_time", "full_time", "seasonal", ""}
+ROLE_TYPES = {"internship", "student_job", "part_time", "full_time", "seasonal", "outreach", ""}
 STOP = {"stage", "stagiaire", "intern", "internship", "h/f", "f/h", "the", "and", "des", "les", "pour", "une", "with"}
 
 
@@ -124,10 +124,20 @@ def cmd_has(args):
     sys.exit(1)
 
 
+def track_role_types() -> set[str]:
+    """role_type of every pipeline track (user/tracks/*.json headers), so a new track needs no edit here."""
+    try:
+        sys.path.insert(0, str(ROOT / "tools"))
+        import tracks
+        return set(tracks.role_types())
+    except Exception:  # noqa: BLE001 - the tracker must work without the pipeline package
+        return set()
+
+
 def check(g):
     if g.get("status") and g["status"] not in STATUSES:
         sys.exit(f"bad status {g['status']!r}; use one of {sorted(STATUSES)}")
-    if g.get("role_type", "") not in ROLE_TYPES:
+    if g.get("role_type", "") not in ROLE_TYPES | track_role_types():
         sys.exit(f"bad role_type {g['role_type']!r}; use one of {sorted(ROLE_TYPES - {''})}")
 
 

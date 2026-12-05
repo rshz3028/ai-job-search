@@ -47,14 +47,35 @@ window.jb = (() => {
         return [p.find(x => x.toLowerCase().replace(/[^a-z0-9]/g, '').startsWith(co.split('-')[0])) || co, clean(a.innerText) || p[0],
           location.origin + h.split('?')[0], p.find(x => /^[A-ZÉ][\w\s'-]+$/.test(x) && x.length < 25 && x !== p[0]) || '']; });
     },
+    leboncoin(doc = document) {
+      // __NEXT_DATA__ JSON: unaffected by Chrome's page translation (the visible cards are translated text)
+      const nd = doc.querySelector('#__NEXT_DATA__'); let ads = [];
+      try { ads = JSON.parse(nd.textContent).props.pageProps.searchData.ads || []; } catch (e) { ads = []; }
+      return ads.filter(a => a.list_id).map(a => [a.owner?.name || '', a.subject,
+        'https://www.leboncoin.fr/ad/offres_d_emploi/' + a.list_id, [a.location?.city, a.location?.zipcode].filter(Boolean).join(' ')]);
+    },
   };
   const pick = () => /glassdoor/.test(location.host) ? 'glassdoor' : /hellowork/.test(location.host) ? 'hellowork'
-    : /linkedin/.test(location.host) ? 'linkedin' : /welcometothejungle/.test(location.host) ? 'wttj' : null;
+    : /linkedin/.test(location.host) ? 'linkedin' : /welcometothejungle|stationf/.test(location.host) ? 'wttj'
+    : /leboncoin/.test(location.host) ? 'leboncoin' : null;
   return {
     async run(site, { scrollTimes = 4 } = {}) { site = site || pick(); if (!X[site]) return 'no extractor for ' + location.host;
       await scroll(scrollTimes); const rows = fmt(X[site]());
       return (document.querySelector('h1')?.innerText || '').slice(0, 60) + ' | ' + rows.length + ' rows\n' + rows.join('\n'); },
     rows(site) { return fmt(X[site || pick()]()); },
+    // leboncoin search without navigating: jb.lbc(['intérim', 'plongeur'], {pages: 3}) -> ingest lines.
+    // loc = leboncoin locations param (default Paris + 30 km). Same-origin fetch of the search HTML.
+    async lbc(texts, { pages = 2, loc = 'Paris__48.8566_2.3522_10000_30000', pause = 1500 } = {}) {
+      const out = [];
+      for (const t of texts) for (let pg = 1; pg <= pages; pg++) {
+        const u = '/recherche?category=71&text=' + encodeURIComponent(t) + '&locations=' + loc + (pg > 1 ? '&page=' + pg : '');
+        const html = await fetch(u).then(r => r.ok ? r.text() : '').catch(() => '');
+        const rows = html ? X.leboncoin(new DOMParser().parseFromString(html, 'text/html')) : [];
+        out.push(...rows); await new Promise(r => setTimeout(r, pause));
+        if (rows.length < 30) break;
+      }
+      const lines = fmt(out); return lines.length + ' rows\n' + lines.join('\n');
+    },
   };
 })();
 'jb ready';

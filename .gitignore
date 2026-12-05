@@ -123,7 +123,11 @@ company_research/*.json
 .superpowers/
 
 # --- Fork additions: personal data produced by my workflow ---
-# Private contact details read by tools/autodoc.py and the /outreach and Thales playbooks
+# The user layer: the single profile, document rules and the user's own CLAUDE.md (user.example/ is the tracked skeleton)
+user/
+# /reset profile backups of user/ (tools/bootstrap.py reset)
+backups/
+# Pre-split contact file (migrated into user/profile.json by tools/user_profile.py migrate)
 profile.local.json
 # Generated tracker views, application e-mails, delivery copies of CVs and letters
 trackers/
@@ -144,6 +148,7 @@ cv/pt_*.json
 
 # Pipeline database (postings, queries, login results; rebuildable with tools/pipeline.py refill)
 data/jobs.db
+data/tracks/
 data/*.db-journal
 
 # Personal: interview history, outreach logs, freelance profile (private backup repo only)
@@ -153,3 +158,14 @@ outreach/
 documents/fiverr/
 graphify-out/
 claude_memory/
+
+# pre-rename template junctions (local only, for sessions started before the rename)
+templates/cv/rishi-sidebar
+templates/cover_letters/rishi-plain
+# personal skip log (tools/seen.py)
+job_scraper/skipped.tsv
+
+# Local workspace data (jobs.db, company roster, per-track state)
+data/
+*.docx
+docs/hotels_paris.md

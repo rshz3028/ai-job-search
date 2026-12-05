@@ -32,7 +32,7 @@ inside the user's logged-in Chrome session with `extract.js` (this directory).
    20 offers per page) and parses the cards. Results are already internships only.
 4. Output per result: `title, company, contract, location, date (ISO, converted from
    "hier" / "il y a N jours"), partner (bool), url, query`. Tag results
-   `portal: "jobteaser-search"`, `source: "cli"` for `seen_jobs.json`.
+   `portal: "jobteaser-search"`, `source: "cli"` (ingested with `python tools/search_all.py ingest`).
 
 ## Detail
 

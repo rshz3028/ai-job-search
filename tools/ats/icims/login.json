@@ -1,0 +1,9 @@
+{
+  "label": "iCIMS",
+  "match": "icims\\.com",
+  "presets": {
+    "icims_linkedin": {
+      "sso": "linkedin"
+    }
+  }
+}

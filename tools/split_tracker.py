@@ -14,6 +14,7 @@ Usage:  python tools/split_tracker.py
 Re-run after every batch of applications; the views are regenerated from scratch.
 """
 import csv
+import json
 import re
 import sys
 from collections import Counter
@@ -26,11 +27,32 @@ OUT = ROOT / "trackers"
 STAGE = re.compile(r"\bstages?\b|\bstagiaire|\bintern(ship)?\b|\bPFE\b|fin d.études", re.I)
 STUDENT = re.compile(r"[ée]tudiant|student|job étudiant|part-time student", re.I)
 SEASONAL = re.compile(r"saison|seasonal|ski", re.I)
+BUILTIN = {"internship", "student_job", "part_time", "full_time", "seasonal", "outreach"}
+
+
+def track_role_types() -> set:
+    """role_types declared by pipeline tracks (user/tracks/*.json); kept as their own category."""
+    out = set()
+    sys.path.insert(0, str(ROOT / "tools"))
+    import paths
+    for f in paths.tracks_dir().glob("*.json"):
+        try:
+            rt = (json.loads(f.read_text(encoding="utf-8")).get("track") or {}).get("role_type")
+        except (OSError, ValueError):
+            continue
+        if rt:
+            out.add(rt.strip().lower())
+    return out - BUILTIN
+
+
+TRACK_TYPES = track_role_types()
 
 
 def categorise(row: dict) -> str:
     rt = (row.get("role_type") or "").strip().lower().replace("-", "_")
     role, notes = row.get("role", ""), row.get("notes", "")
+    if rt == "outreach" or rt in TRACK_TYPES:
+        return rt
     if rt in {"internship", "student_job", "part_time", "full_time", "seasonal"} and rt != "part_time":
         # already normalised; still catch internships filed under full_time
         if rt == "full_time" and STAGE.search(role) and "alternance" not in role.lower():
@@ -55,6 +77,7 @@ FILES = {
     "part_time": "part_time_jobs.csv",
     "full_time": "other_jobs.csv",
     "seasonal": "other_jobs.csv",
+    "outreach": "outreach.csv",
 }
 
 
@@ -72,14 +95,14 @@ def main() -> int:
     OUT.mkdir(exist_ok=True)
     groups: dict[str, list] = {}
     for r in rows:
-        groups.setdefault(FILES[r["role_type"]], []).append(r)
-    for name in sorted(set(FILES.values())):
+        groups.setdefault(FILES.get(r["role_type"], r["role_type"] + ".csv"), []).append(r)
+    for name in sorted(set(FILES.values()) | set(groups)):
         with (OUT / name).open("w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=header)
             w.writeheader()
             w.writerows(sorted(groups.get(name, []), key=lambda r: r["date"], reverse=True))
     print(f"{len(rows)} rows")
-    for cat in ["internship", "student_job", "part_time", "full_time", "seasonal"]:
+    for cat in ["internship", "student_job", "part_time", "full_time", "seasonal", "outreach", *sorted(TRACK_TYPES)]:
         c = Counter(r["status"] for r in rows if r["role_type"] == cat)
         print(f"  {cat:12s} {sum(c.values()):4d}  " + "  ".join(f"{k}={v}" for k, v in sorted(c.items())))
     return 0

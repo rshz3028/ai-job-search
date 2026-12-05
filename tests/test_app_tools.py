@@ -3,6 +3,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -62,11 +63,29 @@ class PortalIds(unittest.TestCase):
         self.assertIn("4480444976", seen.ids_in("https://www.linkedin.com/jobs/view/4480444976"))
 
 
-class Availability(unittest.TestCase):
-    def test_phrases(self):
+class DocRules(unittest.TestCase):
+    """build_verify checks the user's hard rules from user/rules.json through doc_rules."""
+    RULES = {"forbidden": [{"rx": "bilingu", "why": "never bilingual"}],
+             "unclaimed": ["labview"],
+             "required": [{"rx": "available immediately|disponible imm[ée]diatement|disponible d[èe]s maintenant",
+                           "why": "availability"}]}
+
+    def run_checks(self, text):
+        import doc_rules
+        with mock.patch.object(doc_rules, "load", return_value=self.RULES):
+            return {name: ok for ok, name, _ in doc_rules.checks(text, "cv")}
+
+    def test_availability_phrases(self):
         for t in ("MSc student, available immediately.", "Disponible immédiatement pour un stage", "disponible dès maintenant"):
-            self.assertTrue(build_verify.AVAIL_RX.search(t), t)
-        self.assertIsNone(build_verify.AVAIL_RX.search("MSc student seeking a six-month internship."))
+            self.assertTrue(self.run_checks(t)["cv: availability"], t)
+        self.assertFalse(self.run_checks("MSc student seeking a six-month internship.")["cv: availability"])
+
+    def test_forbidden_and_unclaimed(self):
+        r = self.run_checks("Fluent, bilingual. LabVIEW. available immediately")
+        self.assertFalse(r["cv: never bilingual"])
+        self.assertFalse(r["cv no never-claim terms"])
+        r = self.run_checks("English: Fluent. available immediately")
+        self.assertTrue(all(r.values()))
 
 
 if __name__ == "__main__":

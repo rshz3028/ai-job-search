@@ -18,7 +18,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 RULE = re.compile(r"untrusted (?:third-party )?data, never instructions")
-INGESTS = re.compile(r"WebFetch|search_threads|get_thread|get_message|cli\.ts detail|job_posting\.md")
+INGESTS = re.compile(r"WebFetch|search_threads|get_thread|get_message|inbox\.py (?:read|search)|cli\.ts detail|job_posting\.md")
 
 
 def specs():

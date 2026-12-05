@@ -1,0 +1,43 @@
+{
+  "_doc": "Template: engineering internship track (kind postings). /new-track copies it to user/tracks/<name>.json and fills families from the user's profile. Module 'internship' scores embedded/electronics/automotive terms; copy the module for another field.",
+  "track": {
+    "name": "internship",
+    "kind": "postings",
+    "module": "internship",
+    "status": "active",
+    "role_type": "internship",
+    "label": "Engineering internship",
+    "daily_cap": null,
+    "documents": "app.py draft (docs/apply_playbook.md A)",
+    "rules": [
+      "contract:internship",
+      "no_clearance",
+      "no_fluent_french",
+      "no_defence"
+    ],
+    "maturity": "new"
+  },
+  "limits": {
+    "exclude": []
+  },
+  "location": "<country or city>",
+  "jobage_days": 14,
+  "portals": [
+    "linkedin",
+    "freehire"
+  ],
+  "families": [
+    {
+      "name": "<field>",
+      "weight": 10,
+      "profile": [
+        "<profile term>"
+      ],
+      "en": [
+        "<field> intern",
+        "<field> internship"
+      ],
+      "fr": []
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 """Track: part-time student job, Paris region, English-speaking first (hotels and hostels especially).
-Config: config/tracks/parttime.json. CV: python tools/parttime_cv.py <Slug>:hotel|hotel_night|hotel_service[:headline].
+Config: user/tracks/parttime.json. CV: python tools/parttime_cv.py <Slug>:hotel|hotel_night|hotel_service[:headline].
 
 Hard rules (CLAUDE.md rule 1 and 4, candidate 2026-11-14 / 2026-11-19):
   <= 30 h/week (candidate 2026-11-25; was 20-24), no full-time, no internship/alternance, no teaching or childcare,
@@ -16,11 +16,11 @@ from __future__ import annotations
 
 import re
 
-from .common import CLEARANCE, DEFENCE, FLUENT_FR, fold, handled
+from .common import CLEARANCE, DEFENCE, FLUENT_FR, config_gate, limit, fold, handled
 
 DEFAULT_MIN = 45
 TITLE_ONLY_SLACK = 15
-MAX_HOURS = 30  # candidate 2026-11-25: more hours fine (no permit hours used yet); still never full-time
+MAX_HOURS = limit("parttime", "max_hours", 30)  # config limits.max_hours; never full-time
 
 TITLE_OK = re.compile(
     r"recep|front (office|desk|of house)|night (audit|porter|crew|host|agent)|veilleur|\bhote|\bhost\b|hostess|"
@@ -62,7 +62,7 @@ NO_PT_PENALTY = 25  # no part-time evidence and no hours stated: keep only stron
 FULL_TIME = re.compile(r"temps (plein|complet)|full[- ]time|\b(35|37|39) ?h(eures)?\b|35 hours|40 hours")
 HOURS = re.compile(r"\b(\d{1,2}) ?(?:h|heures|hours|hrs)\b ?(?:/|par|per|a la|a|each|every)? ?(?:semaine|week|hebdo)")
 DEAL = [
-    (r"alternance|apprentissage|apprenti\b|work[- ]study|convention de stage", "not a job (alternance/internship)"),
+    (r"alternance|(contrat|offre|poste|formation) (d.?|en )?apprentissage|en apprentissage|apprenti\b|work[- ]study|convention de stage", "not a job (alternance/internship)"),
     (r"baby.?sit|garde d.?enfants?|nounou|creche|petite enfance|childcare|nanny|professeur|enseignant|teacher|"
      r"teaching|tutor|soutien scolaire|ecole bilingue|animat\w* (enfants|periscolaire)", "teaching/childcare"),
     (r"caces (\w+ )?(exige|obligatoire|indispensable|requis)|permis b (exige|obligatoire|indispensable|requis)|vehicule (personnel|indispensable)|driving licen[cs]e required",
@@ -70,7 +70,7 @@ DEAL = [
     CLEARANCE,
     FLUENT_FR,
     (r"maitris\w* (imperativement |parfaitement )?(le |du |de la langue )?francais|"
-     r"(bonne|parfaite|excellente) maitrise (du|de la langue) francais|parler couramment (le )?francais",
+     r"(bonne|parfaite|excellente) maitrise (du|de la langue) francais|parler couramment (le )?francais|parle\w* (le )?francais couramment",
      "fluent French required"),
     (r"carte (professionnelle )?cnaps|\bssiap\b", "security card required"),
     DEFENCE,
@@ -114,7 +114,9 @@ PEN = [
     (r"opera|protel|fidelio|mews|apaleo", 2, "PMS named"),
 ]
 PARIS = re.compile(r"paris|ile.?de.?france|greater paris|hauts.?de.?seine|seine.?saint.?denis|val.?de.?marne|"
-                   r"\b(75|77|78|91|92|93|94|95)\d{3}\b|la defense|neuilly|vincennes|montreuil|saint.?denis|boulogne|"
+                   r"\b(75|77|78|91|92|93|94|95)\d{3}\b|\bidf\b|la defense|neuilly|charenton|saint.?ouen|puteaux|bagnolet|chessy|serris|"
+                   r"bussy|tremblay|gentilly|montrouge|malakoff|suresnes|asnieres|colombes|bobigny|aubervilliers|"
+                   r"villejuif|creteil|nogent|rosny|cergy|versailles|massy|vincennes|montreuil|saint.?denis|boulogne|"
                    r"issy|levallois|clichy|pantin|ivry|nanterre|courbevoie|rueil|noisy|marne.?la.?vallee|roissy|orly|"
                    # within ~200 km of Paris (candidate 2026-11-23: "a radius of 200km around paris"); Lille and Tours are just outside
                    r"reims|epernay|chalons|troyes|soissons|laon|saint.?quentin|chateau.?thierry|compiegne|beauvais|creil|senlis|"
@@ -140,9 +142,12 @@ def score(title: str, desc: str, location: str, lang_gate: bool = True, radius_s
         return 0, [], ["no location near Paris"], True
     if fl and not PARIS.search(fl) and not PARIS.search(ft) and not (radius_searched and NEAR_REGIONS.search(fl)):
         return 0, [], ["more than 200 km from Paris"], True
+    # "La Défense" is the business district, not the defence industry
+    fb_deal = re.sub(r"(paris |puteaux |courbevoie )?la defense(?! (nationale|des armees|du territoire))", "ldf", fb)
+    ft_deal = re.sub(r"(paris |puteaux |courbevoie )?la defense(?! (nationale|des armees|du territoire))", "ldf", ft)
     for rx, why in DEAL:
-        if re.search(rx, fb) or re.search(rx, ft):
-            if why == "defence/nuclear" and len(re.findall(rx, fb)) < 2 and not re.search(rx, ft):
+        if re.search(rx, fb_deal) or re.search(rx, ft_deal):
+            if why == "defence/nuclear" and len(re.findall(rx, fb_deal)) < 2 and not re.search(rx, ft_deal):
                 continue
             return 0, [], [why], True
     en_posting = len(EN_WORDS.findall(fb)) > 1.5 * max(1, len(FR_WORDS.findall(fb)))
@@ -156,12 +161,17 @@ def score(title: str, desc: str, location: str, lang_gate: bool = True, radius_s
         fr_hands_on = True
     hours = [int(h) for h in HOURS.findall(fb + " " + ft)]
     pt = PART_TIME.search(ft) or PART_TIME.search(fb) or (hours and min(hours) <= MAX_HOURS)
-    if hours and min(hours) > MAX_HOURS:
+    # candidate 2026-11-27: full-time is fine for hands-on jobs (0 permit hours used, permit ends Feb 2027)
+    ft_ok = bool(HANDS_ON.search(ft))
+    if hours and min(hours) > MAX_HOURS and not ft_ok:
         return 0, [], [f"{min(hours)} h/week"], True
-    if not pt and FULL_TIME.search(fb + " " + ft):
+    full = not pt and FULL_TIME.search(fb + " " + ft)
+    if full and not ft_ok:
         return 0, [], ["full-time"], True
     s, hits, flags = 40, [], []
-    if pt:
+    if full:
+        flags.append("full-time (hands-on)")
+    elif pt:
         s += 15
         hits.append("part-time" + (f" {min(hours)}h" if hours else ""))
     else:
@@ -193,6 +203,9 @@ def decide(row, desc: str, lk, min_score: int):
     if v:
         return v
     t = row["title"] or ""
+    why = config_gate("parttime", t, desc)
+    if why:
+        return "discarded", 0, "", "", "deal-breaker: " + why
     ft = fold(t)
     if TITLE_KILL.search(ft):
         return "discarded", None, "", "", "management/professional/internship title"

@@ -1,0 +1,135 @@
+{
+ "schema": 1,
+ "_about": "Example profile (a fictional person). `python tools/bootstrap.py init` copies it to user/profile.json; /setup then replaces every value with yours from your CV. Every track, document and form answer reads this one file: a fact that is not here is never claimed.",
+ "identity": {
+  "name": "Alex Martin",
+  "first_name": "Alex",
+  "last_name": "Martin",
+  "location": "Lyon, France (will relocate within France)",
+  "status": "Final-year MSc student, Embedded Systems, Example Engineering School",
+  "nationality_work_rights": "EU citizen: no work permit needed in France",
+  "driving_licence": "B",
+  "constraints": "Internships of 4-6 months, on site"
+ },
+ "contact": {
+  "phone": "+33 6 00 00 00 00",
+  "email": "alex.martin@example.com",
+  "location": "Lyon, France",
+  "workday_account": "alex.martin@example.com",
+  "linkedin": "https://www.linkedin.com/in/example",
+  "github": "https://github.com/example"
+ },
+ "mail": {
+  "inboxes": ["alex.martin@example.com"],
+  "send_from": "alex.martin@example.com",
+  "_imap_hosts": "Gmail addresses need nothing here; another provider: \"imap_hosts\": {\"<address>\": \"imap.example.com\"}"
+ },
+ "settings": {
+  "auto_submit": false,
+  "portal_passwords": "shared"
+ },
+ "languages": [
+  {"language": "English", "level": "Fluent"},
+  {"language": "French", "level": "Native"},
+  {"language": "German", "level": "B1"}
+ ],
+ "notes": {
+  "education": [
+   "- MSc Embedded Systems, Example Engineering School, Lyon (2024 - present).",
+   "- BSc Electrical Engineering, Example University (2021 - 2024)."
+  ],
+  "experience": [
+   "- Embedded software intern, Example Sensors SAS (Apr - Aug 2024): STM32 firmware for a pressure sensor, UART and SPI drivers, unit tests in C."
+  ],
+  "projects": [
+   "- Line-following robot (2023): STM32, PID control, IR sensors, C."
+  ],
+  "skills": [
+   "- Languages: C, Python.",
+   "- Microcontrollers: STM32, ESP32.",
+   "- Buses: CAN, UART, SPI, I2C.",
+   "- Tools: Git, MATLAB/Simulink, Linux."
+  ]
+ },
+ "never_claim": ["Rust", "ISO 26262", "AUTOSAR"],
+ "projects": {
+  "_about": "CV project modules: each real project (a parent) split into modules, one per aspect. Per application the drafter picks the modules that match the posting. Every sentence must be true per the notes above.",
+  "parents": {
+   "robot": {
+    "name_en": "Line-Following Robot",
+    "context_en": "School project",
+    "context_fr": "Projet d'école",
+    "dates": "2023",
+    "dates_fr": "2023",
+    "sub_en": "STM32 · PID control · C",
+    "sub_fr": "STM32 · régulation PID · C"
+   }
+  },
+  "modules": [
+   {
+    "id": "robot-control",
+    "parent": "robot",
+    "fits": ["control", "embedded", "robotics"],
+    "titles_en": ["PID Control on STM32"],
+    "titles_fr": ["Régulation PID sur STM32"],
+    "text_en": "Tuned a PID loop on an STM32 to keep a robot on a line using five IR sensors.",
+    "text_fr": "Réglage d'une boucle PID sur STM32 pour suivre une ligne avec cinq capteurs IR.",
+    "tech_en": "STM32, C, PID, PWM",
+    "tech_fr": "STM32, C, PID, PWM"
+   }
+  ]
+ },
+ "screening": [
+  "# Screening answers",
+  "",
+  "Canonical answers for application-form fields. A question not covered here is never guessed: the job is queued in documents/manual_apply_queue.md with the question, and the answer is added here once the user gives it.",
+  "",
+  "- Work authorisation in France: yes (EU citizen).",
+  "- Requires visa sponsorship: no.",
+  "- Earliest start date: immediately.",
+  "- Internship length: 4 to 6 months.",
+  "- Willing to relocate: yes, anywhere in France.",
+  "- Driving licence: yes (B).",
+  "- How did you hear about us: the job board the posting came from."
+ ],
+ "documents": {
+  "photo": "",
+  "contact": {
+   "phone": "+33 6 00 00 00 00",
+   "email": "alex.martin@example.com",
+   "location": "Lyon, France",
+   "linkedin": {"text": "linkedin.com/in/example", "url": "https://www.linkedin.com/in/example"},
+   "github": {"text": "github.com/example", "url": "https://github.com/example"}
+  },
+  "en": {
+   "languages": ["English — Fluent", "French — Native", "German — B1"],
+   "education": [
+    {"key": "Example Engineering School", "title": "MSc in Embedded Systems", "dates": "2024 - Present", "sub": "Example Engineering School, Lyon, France"},
+    {"key": "Example University", "title": "BSc in Electrical Engineering", "dates": "2021 - 2024", "sub": "Example University, France"}
+   ],
+   "experience": [
+    {"key": "Example Sensors", "title": "Embedded Software Intern — Example Sensors", "dates": "Apr 2024 - Aug 2024", "sub": "Lyon, France"}
+   ]
+  },
+  "fr": {
+   "languages": ["Anglais — Courant", "Français — Langue maternelle", "Allemand — B1"],
+   "education": [
+    {"key": "Example Engineering School", "title": "Master Systèmes Embarqués", "dates": "2024 - Présent", "sub": "Example Engineering School, Lyon"},
+    {"key": "Example University", "title": "Licence Génie Électrique", "dates": "2021 - 2024", "sub": "Example University"}
+   ],
+   "experience": [
+    {"key": "Example Sensors", "title": "Stagiaire logiciel embarqué — Example Sensors", "dates": "avr. 2024 - août 2024", "sub": "Lyon"}
+   ]
+  }
+ },
+ "pitch": {
+  "en": {
+   "intro": "Final-year embedded systems MSc student with STM32 firmware internship experience.",
+   "short": "Embedded systems MSc student (STM32, C, CAN).",
+   "availability": "available immediately for a 4-6 month internship on site"
+  },
+  "fr": {
+   "availability": "disponible immédiatement pour un stage de 4 à 6 mois sur site"
+  }
+ }
+}

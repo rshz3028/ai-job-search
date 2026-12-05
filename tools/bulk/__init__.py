@@ -22,11 +22,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import workday
+from . import public_ats, smartrecruiters, workday
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 CONFIG = ROOT / "config" / "bulk.json"
-ADAPTERS = {"workday": workday.fetch}
+ADAPTERS = {"workday": workday.fetch, "smartrecruiters": smartrecruiters.fetch, **public_ats.FETCHERS}
 KEYS = ("company", "title", "url", "location", "description", "posted")
 
 

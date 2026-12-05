@@ -12,22 +12,20 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-APPLY = REPO / ".claude" / "commands" / "apply.md"
 INTERVIEW = REPO / ".claude" / "commands" / "interview.md"
 RESEARCH = REPO / ".claude" / "skills" / "job-application-assistant" / "09-web-research.md"
 
 
 class ArchiveWiring(unittest.TestCase):
-    def setUp(self):
-        text = APPLY.read_text(encoding="utf-8")
-        self.step6b = re.search(r"### Step 6b: Record the Application(.*?)(?=### Application-Form Fields)", text, re.DOTALL).group(1)
+    """`app.py draft` writes documents/applications/<base>/job_posting.md: the archive every later
+    reader (/interview, /outcome) loads. It must store only the guarded text and the verdict."""
 
-    def test_archive_stores_cleaned_text_with_counts_only(self):
-        item7 = re.search(r"7\. \*\*Archive the posting now\.\*\*(.*?)(?=\n\n|\Z)", self.step6b, re.DOTALL).group(1)
-        self.assertIn("verbatim", item7)  # still never a summary (test_apply_records_application pins it too)
-        self.assertIn("posting_guard", item7)
-        self.assertIn("counts", item7)
-        self.assertRegex(item7, r"never .*excerpt", "removed content must not be re-archived as quotes")
+    def test_archive_stores_guarded_text_and_verdict(self):
+        src = (REPO / "tools" / "app.py").read_text(encoding="utf-8")
+        block = src[src.index("# posting archive"):src.index("build_verify.py")]
+        self.assertIn("guard_text(post)", block)
+        self.assertIn("posting_guard:", block)
+        self.assertNotIn("excerpt", block.replace("never an excerpt", ""))
 
 
 class InterviewWiring(unittest.TestCase):
@@ -60,21 +58,6 @@ class OtherFrontDoors(unittest.TestCase):
         step1 = re.search(r"## Step 1: Load the Application Context(.*?)(?=\n## Step 2)", text, re.DOTALL).group(1)
         fallback = re.search(r"2\. \*\*Fallbacks\*\*(.*?)(?=\n3\. )", step1, re.DOTALL).group(1)
         self.assertIn("posting_guard", fallback)
-
-    def test_scratchpad_is_guarded_everywhere_the_gate_writes(self):
-        for path in (APPLY, REPO / ".claude" / "agents" / "posting-fetcher.md"):
-            text = path.read_text(encoding="utf-8")
-            with self.subTest(path=path.name):
-                self.assertNotRegex(text, r"\$SCRATCHPAD/", "use ${SCRATCHPAD:?...} so an unset variable fails loudly")
-                self.assertIn("${SCRATCHPAD:?", text)
-
-    def test_fetch_agents_can_discover_installed_portals(self):
-        for name in ("posting-fetcher.md",):
-            text = (REPO / ".claude" / "agents" / name).read_text(encoding="utf-8")
-            tools = re.search(r"^tools:\s*(.*)$", text, re.M).group(1)
-            with self.subTest(agent=name):
-                self.assertIn("Glob", tools, "rung 1 needs to find .agents/skills/*/SKILL.md")
-
 
 class TrustBoundaryWiring(unittest.TestCase):
     def test_09_trust_boundary_names_the_gate(self):

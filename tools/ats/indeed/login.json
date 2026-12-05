@@ -1,0 +1,5 @@
+{
+  "label": "Indeed SmartApply / Glassdoor",
+  "match": "glassdoor\\.|indeed\\.",
+  "presets": {}
+}

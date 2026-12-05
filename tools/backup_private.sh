@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Back up the WHOLE workspace, personal files included (CVs, letters, tracker,
-# jobs.db, profile.local.json, Claude memory), to a PRIVATE GitHub repo.
+# jobs.db, user/ (profile, rules), Claude memory), to a PRIVATE GitHub repo.
 #
 #   bash tools/backup_private.sh ["commit message"]
 #
@@ -12,7 +12,13 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-REMOTE="${BACKUP_REMOTE:-https://github.com/rshz3028/ai-job-search-private.git}"
+# The private repo URL: $BACKUP_REMOTE, else settings.backup_remote in user/profile.json.
+REMOTE="${BACKUP_REMOTE:-$(python "$ROOT/tools/user_profile.py" get settings.backup_remote 2>/dev/null || true)}"
+REMOTE="${REMOTE//\"/}"
+if [ -z "$REMOTE" ]; then
+  echo "Set the private repo first: python tools/user_profile.py set settings.backup_remote https://github.com/<you>/<private-repo>.git" >&2
+  exit 1
+fi
 SIDE_GIT="${BACKUP_GIT_DIR:-$ROOT/../ai-job-search-backup.git}"
 MSG="${1:-Backup $(date '+%Y-%m-%d %H:%M')}"
 
@@ -31,7 +37,9 @@ else
 fi
 
 # Claude Code memory lives outside the project: copy it in so it travels too.
-MEM="$HOME/.claude/projects/D--dev-ai-job-search-master/memory"
+# Claude Code names the project folder after the path: D:/dev/x -> D--dev-x.
+SLUG=$( (cd "$ROOT" && (pwd -W 2>/dev/null || pwd)) | sed 's#[:/]#-#g')
+MEM="${CLAUDE_MEMORY_DIR:-$HOME/.claude/projects/$SLUG/memory}"
 if [ -d "$MEM" ]; then
   mkdir -p "$ROOT/claude_memory"
   cp -f "$MEM"/*.md "$ROOT/claude_memory/" 2>/dev/null || true

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Stage I.1: scan the candidate profile -> skill keywords -> job-market search queries in data/jobs.db.
 
-  python tools/keywords.py [--track T]          # rebuild track T's queries from config/tracks/T.json, print them
+  python tools/keywords.py [--track T]          # rebuild track T's queries from user/tracks/T.json, print them
   python tools/keywords.py --show [--track T]   # print the active queries only
   python tools/keywords.py --add "<query>" [--lang fr|en] [--weight N] [--track T]   # manual extra query
   python tools/keywords.py --off "<query>"                                          # deactivate one query
 
-Tracks (tools/tracks): internship (default), parttime. Each track's families live in config/tracks/<track>.json.
-Profile: .claude/skills/job-application-assistant/01-candidate-profile.md (Technical Skills + projects); a family
+Tracks (tools/tracks): internship (default), parttime. Each track's families live in user/tracks/<track>.json.
+Profile: user/profile.json (notes.skills + notes.projects, the one profile every track reads); a family
 is on when one of its 'profile' terms appears there, or when it has "always": true.
 Queries are stored, not run: tools/search_all.py runs them on every portal of the track, and tools/roster.py
 picks which ones run next from their yield (search_runs + ranked postings).
@@ -21,10 +21,21 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jobsdb  # noqa: E402
+import paths  # noqa: E402
 import tracks  # noqa: E402
+import user_profile  # noqa: E402
 
 ROOT = jobsdb.ROOT
-PROFILE = ROOT / ".claude" / "skills" / "job-application-assistant" / "01-candidate-profile.md"
+
+
+def profile_text() -> str:
+    """Skills + projects notes of the single profile (user/profile.json); legacy: the skill-folder markdown."""
+    d = user_profile.load()
+    if d:
+        n = d.get("notes", {})
+        return "\n".join(["## Technical Skills", *n.get("skills", []), "## Projects", *n.get("projects", [])])
+    p = paths.LEGACY["profile_md"]
+    return p.read_text(encoding="utf-8") if p.exists() else ""
 
 
 def profile_terms(text: str) -> list[str]:
@@ -51,7 +62,7 @@ def family_queries(fam: dict) -> list[tuple[str, str]]:
 
 
 def build(con, track: str) -> list[tuple]:
-    text = PROFILE.read_text(encoding="utf-8").lower()
+    text = profile_text().lower()
     cfg = tracks.config(track)
     rows = []
     for fam in cfg["families"]:
@@ -99,7 +110,7 @@ def main(argv: list[str]) -> int:
         print(f"deactivated {n}")
         return 0
     if "--show" not in argv:
-        terms = profile_terms(PROFILE.read_text(encoding="utf-8"))
+        terms = profile_terms(profile_text())
         rows = build(con, track)
         print(f"profile: {len(terms)} skill terms ({', '.join(terms[:14])}, ...)")
         print(f"queries [{track}]: {len(rows)} generated from {len({r[1] for r in rows})} families")

@@ -1,0 +1,8 @@
+# Python packages for the engine (python tools/bootstrap.py doctor checks them).
+# No `playwright install` step: logins and submitters drive your own Chrome over its debugging port (CDP).
+keyring>=25          # portal and IMAP passwords in the OS credential store
+playwright>=1.40     # portal logins (tools/portal_login.py, tools/submit.py) over the job Chrome's debugging port
+requests>=2.31       # startup outreach site fetches (tools/startup_outreach.py)
+pypdf>=4             # PDF checks (tools/verify_pdf.py)
+PyYAML>=6            # skill lint (tools/lint_skills.py)
+openpyxl>=3          # optional: tools/convert_salary_excel.py

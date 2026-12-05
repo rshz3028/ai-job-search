@@ -1,6 +1,6 @@
-﻿# Build a part-time CV variant with qualities/skills tailored to a job type.
-# Usage: python tools/parttime_cv.py <Slug>:<kind>[:<custom headline>] ...  -> cv/Rishikesh_Sudheer_CV_<Slug>.pdf
-#   French kinds (cv/main_parttime_fr.json): caisse | stock | resto | vente | service | cuisine (commis, plonge, aide cuisine)
+# Build a part-time CV variant with qualities/skills tailored to a job type.
+# Usage: python tools/parttime_cv.py <Slug>:<kind>[:<custom headline>] ...  -> cv/<First_Last>_CV_<Slug>.pdf (name from user/profile.json)
+#   French kinds (cv/main_parttime_fr.json): caisse | stock | proprete (cleaning) | resto | vente | service | cuisine (commis, plonge, aide cuisine)
 #   The ashram kitchen volunteering (2022) shows only on food kinds (resto, cuisine, service), where it replaces the tutoring entry.
 #   English hotel kinds (cv/main_parttime_en.json, for English-speaking hotels in Paris):
 #     hotel (day/weekend reception) | hotel_night (night receptionist) | hotel_service (room service, guest services)
@@ -10,7 +10,9 @@
 #   Technical kinds put the Innspark internship and 2-3 projects first, then the student jobs under "Other Experience".
 import json,copy,subprocess,sys,os,shutil
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TOWN=json.load(open(os.path.join(ROOT,'profile.local.json'),encoding='utf-8'))['location'].split(',')[0].strip()
+sys.path.insert(0,os.path.join(ROOT,'tools'))
+import user_profile,docbuild  # the one profile every track reads
+TOWN=user_profile.contact('location').split(',')[0].strip()
 os.chdir(os.path.join(ROOT,'cv'))
 base=json.load(open('main_parttime_fr.json',encoding='utf-8'))
 base_en=json.load(open('main_parttime_en.json',encoding='utf-8'))
@@ -24,6 +26,10 @@ V={
    skills=["Préparation et contrôle des commandes","Réception, stock, mise en rayon","Déchargement des livraisons","Propreté, hygiène et sécurité","Tenue de caisse, accueil client"],
    qual=["Organisé et méthodique","Précis, attentif aux détails","Résistant au travail physique","Fiable et ponctuel"],
    prof="Expérience en supermarché : réception des livraisons, gestion du stock, mise en rayon quotidienne, mais aussi caisse et aide aux clients.", order=[2,3,0,1]),
+ 'proprete':dict(head="Étudiant international — agent de propreté, temps partiel",
+   skills=["Nettoyage et entretien des locaux","Propreté, hygiène et sécurité","Contrôle des chambres (hôtel)","Rangement et gestion du stock","Respect des protocoles"],
+   qual=["Soigneux et minutieux","Matinal et ponctuel","Autonome et fiable","Résistant au travail physique"],
+   prof="Expérience en supermarché (propreté et rangement des allées et du magasin, réception des livraisons) et en hôtel (contrôle des chambres).", order=[3,2,0,1]),
  'resto':dict(food=True,head="Étudiant international — équipier polyvalent restauration",
    skills=["Accueil et service client","Tenue de caisse (espèces, carte)","Propreté et règles d'hygiène","Réception et mise en place des produits","Travail en équipe"],
    qual=["Dynamique et souriant","Efficace pendant le rush","Rigoureux sur l'hygiène","Fiable et ponctuel"],
@@ -122,14 +128,11 @@ def make(slug,kind,extra_head=None):
         ents[:]=[e for e in ents if (e is not ash) and not (v.get('food') and 'Professeur' in e['title'])]
         if v.get('food'): ents.insert(2,ash)  # date order: G20 2026, Motorolf 2025, ashram 2022, hotel 2021
     f=f'pt_{slug}'
+    user_profile.hydrate_cv(c)  # name, contact, languages, education/experience titles and dates from the profile
     json.dump(c,open(f+'.json','w',encoding='utf-8'),ensure_ascii=False,indent=1)
-    for p in (f+'.pdf',f+'.docx'):
-        if os.path.exists(p): os.remove(p)
-    subprocess.run(['node','../templates/cv/rishi-sidebar/build.js',f+'.json'],check=True,capture_output=True)
-    subprocess.run(['powershell','-NoProfile','-ExecutionPolicy','Bypass','-File','../templates/cv/rishi-sidebar/docx2pdf.ps1',f+'.docx'],check=True,capture_output=True)
-    pages=subprocess.run(['pdfinfo',f+'.pdf'],capture_output=True,text=True).stdout
-    out=f'Rishikesh_Sudheer_CV_{slug}.pdf'
-    shutil.copy(f+'.pdf',out)
-    print(slug,[l for l in pages.splitlines() if l.startswith('Pages')],out)
+    pdf=docbuild.build_one('cv',f,docbuild.template('cv'))
+    out=f'{docbuild.file_stem()}_CV_{slug}.pdf'
+    shutil.copy(pdf,out)
+    print(slug,f'Pages: {docbuild.pages(pdf)}',out)
 for a in sys.argv[1:]:
     parts=a.split(':',2); make(parts[0],parts[1],parts[2] if len(parts)>2 else None)

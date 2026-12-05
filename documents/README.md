@@ -218,3 +218,6 @@ The command is designed to be re-run as your document collection grows. Each run
 - After adding reference letters
 - After recording outcomes for completed applications
 - After updating your master CV
+
+## unsuccessful_applications.tsv
+One line per rejected/withdrawn application (no interview) whose CV, letter and application folder were deleted on 2026-12-03: date, company, role, status, fit, channel, source URL, deleted file names. The files are recoverable from the private backup (commit b6ddcc7 in ../ai-job-search-backup.git).

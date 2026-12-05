@@ -162,14 +162,18 @@ class InternshipDecide(unittest.TestCase):
         self.assertEqual(self.decide("Stage marketing digital", self.EMB)[4], "non-engineering title")
 
     def test_deal_breakers(self):
-        for extra, why in [("Contrat en alternance.", "alternance"),
-                           ("Poste soumis à habilitation secret défense.", "clearance/nationality"),
+        for extra, why in [("Poste soumis à habilitation secret défense.", "clearance/nationality"),
                            ("Français courant exigé.", "fluent French required"),
-                           ("Stage de 2 mois.", "duration/level"),
-                           ("CDI temps plein.", "not an internship contract")]:
+                           ("Stage de 2 mois.", "duration/level")]:
             with self.subTest(why=why):
                 st, _, _, _, reason = self.decide("Stage systèmes embarqués", self.EMB + " " + extra)
                 self.assertEqual((st, reason), ("discarded", "deal-breaker: " + why))
+
+    def test_contract_words_in_body_are_ignored_when_title_says_internship(self):
+        # Portal menus ("Offres en alternance", "CDI CDD Stage") must not discard a real internship.
+        for extra in ("Contrat en alternance.", "CDI temps plein."):
+            with self.subTest(extra=extra):
+                self.assertEqual(self.decide("Stage systèmes embarqués", self.EMB + " " + extra)[0], "fit")
 
     def test_single_defence_mention_in_body_is_tolerated(self):
         st = self.decide("Stage systèmes embarqués", self.EMB + " Clients: automobile, défense.")[0]
@@ -212,8 +216,9 @@ class ParttimeDecide(unittest.TestCase):
         self.assertEqual(self.decide("Part-time Receptionist", self.EN)[0], "fit")
 
     def test_too_many_hours_is_discarded(self):
-        desc = self.EN.replace("16 hours per week", "30 hours per week")
-        self.assertEqual(self.decide("Part-time Receptionist", desc)[4], "deal-breaker: 30 h/week")
+        over = parttime.MAX_HOURS + 5  # limits.max_hours comes from the track config
+        desc = self.EN.replace("16 hours per week", f"{over} hours per week")
+        self.assertEqual(self.decide("Part-time Receptionist", desc)[4], f"deal-breaker: {over} h/week")
 
     def test_outside_paris_is_discarded(self):
         self.assertEqual(self.decide("Part-time Receptionist", self.EN, "Lyon")[4],

@@ -1,0 +1,12 @@
+{
+ "_about": "Hard document rules checked on every CV and letter (tools/doc_rules.py via tools/build_verify.py). rx = case-insensitive regex on the document JSON. Add a rule the moment you state one ('never write X' -> a forbidden entry). unclaimed = never-claim skills (accents folded), kept in step with never_claim in profile.json.",
+ "forbidden": [
+  {"rx": "je n'ai pas|pas encore|I have not yet|I don't have", "why": "no gaps or hedges in documents: omit instead"}
+ ],
+ "unclaimed": ["\\brust\\b", "iso 26262", "autosar"],
+ "required": [],
+ "letter": {
+  "closing": {"en": "Sincerely,", "fr": "Sincèrement,"},
+  "no_long_dashes": true
+ }
+}

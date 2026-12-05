@@ -1,0 +1,7 @@
+# DigitalRecruiters: quirks
+
+Read before submitting on DigitalRecruiters. One bullet per finding, dated; add new ones here (`python tools/ats add digitalrecruiters "..."`).
+
+- DigitalRecruiters (careers.aigle.com, 2026-11-15): the "Pour postuler" modal is a same-origin iframe (/fr/consent); move its file input to the top document to upload, then the CV import pre-fills a form. Import rated French "Good knowledge"/English "native": fix the star levels (1 Bonnes notions, 2 Professionnel, 3 Courant, 4 Bilingue) by real clicks, Save, then "Suivant" and "Envoyer ma candidature". Pandora uses SuccessFactors with login: queue.
+- DigitalRecruiters (jobs.ragt.com, 2026-11-18): same as Aigle. Last step: 'When will you be available' is REQUIRED (radio 'Starting from the' + date = today), mobility = type 'France' and pick the first suggestion, letter textarea + 'Add a file' for the PDF. 'Missing information' dialog = an unanswered required question.
+- u-emploi.com (Coopérative U, DigitalRecruiters, 2026-11-26): "Je postule" needs a real coordinate click (ref click does nothing); then tick the charter, move the iframe file input to the top document and upload; import goes straight to the profile page. Fix languages by stars, set Civilité/permis selects, "Enregistrer", "Suivant"; questionnaire (days, hours, date, contract type, transport, 5 traits, 5 values) then "Envoyer ma candidature". Success title "Candidature envoyée".

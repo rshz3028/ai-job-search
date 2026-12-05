@@ -1,0 +1,5 @@
+{
+  "label": "Personio",
+  "match": "personio\\.(de|com)",
+  "presets": {}
+}

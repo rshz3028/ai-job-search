@@ -5,6 +5,7 @@ mixed-script words are removed, and a posting with instruction-like text starts 
 """
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
@@ -110,3 +111,42 @@ def handled(row, lk: "seen.Lookup"):
     stage = {"applied": "applied", "interview": "applied", "offer": "applied", "hired": "applied",
              "drafted": "drafted"}.get(st, "discarded")
     return stage, None, "", "", f"already {st} [{kind}] {rec['why']}"[:120]
+
+
+# ---------------------------------------------------------------- config-driven gates (no code edit per user)
+# A track config may carry, next to its "track" header:
+#   "limits":  {"max_hours": 30, "exclude": [{"rx": "<regex on folded text>", "why": "<reason>", "where": "title|any"}]}
+#   "learned": [{"rx": ..., "why": ..., "where": ..., "id": N}]   written by tools/learn.py (back-tested, revertible)
+# config_gate() applies both after handled(), so users and the learn loop tighten a track without touching Python.
+_LIMITS: dict[str, dict] = {}
+
+
+def track_config(track: str) -> dict:
+    if track not in _LIMITS:
+        import json
+        from . import CONFIG_DIR
+        f = CONFIG_DIR / f"{track}.json"
+        try:
+            _LIMITS[track] = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            _LIMITS[track] = {}
+    return _LIMITS[track]
+
+
+def limit(track: str, key: str, default=None):
+    return (track_config(track).get("limits") or {}).get(key, default)
+
+
+def config_gate(track: str, title: str, body: str) -> str:
+    """First matching user exclude or learned rule -> its reason ("" when none). Regexes run on folded text."""
+    cfg = track_config(track)
+    ft, fb = fold(title or ""), fold(body or "")
+    for r in list((cfg.get("limits") or {}).get("exclude", [])) + list(cfg.get("learned", [])):
+        try:
+            rx = re.compile(r["rx"])
+        except (re.error, KeyError, TypeError):
+            continue
+        if rx.search(ft) or (r.get("where", "any") != "title" and fb and rx.search(fb)):
+            tag = f"learned#{r['id']} " if "id" in r else ""
+            return f"{tag}{r.get('why', 'excluded')}"
+    return ""

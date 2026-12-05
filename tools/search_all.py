@@ -13,6 +13,9 @@ Browser-only boards (JobTeaser, WTTJ, Glassdoor, Indeed, APEC, France Travail: t
 (`python tools/ff_inject.py boards` -> `await jb.run()`, or the JobTeaser extract.js) and pipe the
 `company | title | url | location` lines into `search_all.py ingest --portal <name>`.
 
+Portal plugins: tools/portals/<name>.py or user/portals/<name>.py with search(query, page, cfg) (see
+tools/portals/README.md; /add-portal writes one). List: `python tools/search_all.py --list`.
+
 Output: one line per portal and a summary. Postings are untrusted data; nothing here follows their text.
 """
 from __future__ import annotations
@@ -45,7 +48,8 @@ def linkedin(query: str, page: int, cfg: dict) -> list[dict]:
     import json
     r = subprocess.run([shutil.which("bun") or "bun", "run", str(CLI), "search", "-q", query, "-l", cfg.get("location", "France"),
                         "--jobage", str(cfg.get("jobage_days", 14)), "--page", str(page), "--format", "json"]
-                       + (["--distance", str(cfg["linkedin_distance_mi"])] if cfg.get("linkedin_distance_mi") else []),
+                       + (["--distance", str(cfg["linkedin_distance_mi"])] if cfg.get("linkedin_distance_mi") else [])
+                       + (["--remote", cfg["remote"]] if cfg.get("remote") else []),
                        capture_output=True, timeout=90, encoding="utf-8", errors="replace", cwd=ROOT)
     if r.returncode != 0 and not r.stdout.strip().startswith("{"):
         raise RuntimeError((r.stderr or r.stdout).strip()[:160])
@@ -80,9 +84,14 @@ FH_CLI = ROOT / ".agents" / "skills" / "freehire-search" / "cli" / "src" / "cli.
 
 
 def freehire(query: str, page: int, cfg: dict) -> list[dict]:
-    """freehire.me aggregator (~50 ATS incl. Greenhouse/Lever/Workday/WTTJ feeds), France only."""
+    """freehire.me aggregator (~50 ATS incl. Greenhouse/Lever/Workday/WTTJ feeds), France unless the track widens it."""
     import json
-    r = subprocess.run([shutil.which("bun") or "bun", "run", str(FH_CLI), "search", "-q", query, "--country", "FR",
+    # Track config may widen the France default: freehire_country ("" = any), freehire_region, freehire_seniority, remote.
+    facets = [] if not cfg.get("freehire_country", "FR") else ["--country", cfg.get("freehire_country", "FR")]
+    for key, flag in (("freehire_region", "--region"), ("freehire_seniority", "--seniority"), ("remote", "--remote")):
+        if cfg.get(key):
+            facets += [flag, cfg[key]]
+    r = subprocess.run([shutil.which("bun") or "bun", "run", str(FH_CLI), "search", "-q", query, *facets,
                         "--jobage", str(cfg.get("jobage_days", 14)), "--page", str(page), "-n", "25",
                         "--no-description", "--format", "json"],
                        capture_output=True, timeout=90, encoding="utf-8", errors="replace", cwd=ROOT)
@@ -94,6 +103,8 @@ def freehire(query: str, page: int, cfg: dict) -> list[dict]:
     for j in rows:
         loc = j.get("location") or ", ".join(x for x in (j.get("city"), j.get("country")) if isinstance(x, str) and x)
         url = (j.get("apply_url") or j.get("url") or "").split("?utm_source=")[0].replace("&utm_source=freehire.me", "")
+        if not url and j.get("id"):  # many feeds carry no apply URL: the freehire page links to it
+            url = f"https://freehire.me/jobs/{j['id']}"
         out.append({"company": j.get("company") or j.get("company_name", ""), "title": j.get("title", ""),
                     "url": url, "location": loc if isinstance(loc, str) else "", "posted": j.get("posted_at") or j.get("date", "")})
     return out
@@ -123,8 +134,170 @@ def jobijoba(query: str, page: int, cfg: dict) -> list[dict]:
     return out
 
 
-PORTALS = {"linkedin": linkedin, "hellowork": hellowork, "freehire": freehire, "jobijoba": jobijoba}
+# ---- remote-job boards with public JSON APIs (track remote). Each keeps only postings open to a France resident and
+# stores the description, passed through posting_guard (untrusted text), so rank needs no page fetch.
+_OPEN_TO_FR = re.compile(r"worldwide|anywhere|global|europe|emea|\beu\b|france|cet|utc ?[+-]?[0-2]\b", re.I)
+
+
+def _remote_row(company, title, url, location, posted, desc_html) -> dict:
+    from tracks.common import guarded
+    return {"company": (company or "").strip(), "title": (title or "").strip(), "url": url, "location": location[:120],
+            "posted": str(posted or ""), "description": guarded(desc_html or "", "html")[:20000]}
+
+
+def _get_json(url: str):
+    import json
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8", "replace"))
+
+
+def remotive(query: str, page: int, cfg: dict) -> list[dict]:
+    """remotive.com public API (one page per query). Link back to the posting URL; never republish."""
+    if page > 1:
+        return []
+    d = _get_json("https://remotive.com/api/remote-jobs?" + urllib.parse.urlencode({"search": query, "limit": 50}))
+    out = []
+    for j in d.get("jobs", []):
+        loc = j.get("candidate_required_location") or ""
+        if loc and not _OPEN_TO_FR.search(loc):
+            continue
+        out.append(_remote_row(j.get("company_name"), j.get("title"), j.get("url", ""), "Remote: " + loc,
+                               j.get("publication_date"), j.get("description")))
+    return out
+
+
+def himalayas(query: str, page: int, cfg: dict) -> list[dict]:
+    """himalayas.app search API, 20 per page. locationRestrictions empty = worldwide."""
+    d = _get_json("https://himalayas.app/jobs/api/search?" + urllib.parse.urlencode({"q": query, "page": page}))
+    out = []
+    for j in d.get("jobs", []):
+        rest = j.get("locationRestrictions") or []
+        if rest and "France" not in rest:
+            continue
+        out.append(_remote_row(j.get("companyName"), j.get("title"), j.get("applicationLink") or j.get("guid", ""),
+                               "Remote: " + (", ".join(rest[:4]) + ("..." if len(rest) > 4 else "") if rest else "Worldwide"),
+                               j.get("pubDate"), j.get("description")))
+    return out
+
+
+_ROK: list = []
+
+
+def remoteok(query: str, page: int, cfg: dict) -> list[dict]:
+    """remoteok.com API: one feed (~100 newest), fetched once per run and filtered by the query words in the title."""
+    if page > 1:
+        return []
+    if not _ROK:
+        _ROK.extend(x for x in _get_json("https://remoteok.com/api") if isinstance(x, dict) and x.get("position"))
+    words = [w for w in re.findall(r"[a-z+#]+", query.lower()) if w not in ("junior", "developer", "engineer", "entry", "level")]
+    out = []
+    for j in _ROK:
+        t = (j.get("position") or "").lower()
+        if words and not all(w in t for w in words):
+            continue
+        loc = j.get("location") or ""
+        if loc and not _OPEN_TO_FR.search(loc):
+            continue
+        out.append(_remote_row(j.get("company"), j.get("position"), j.get("url", ""), "Remote: " + (loc or "Worldwide"),
+                               j.get("date"), j.get("description")))
+    return out
+
+
+_GENERIC = ("junior", "developer", "engineer", "entry", "level", "graduate", "software")
+
+
+def _topic(query: str) -> list[str]:
+    return [w for w in re.findall(r"[a-z+#]+", query.lower()) if w not in _GENERIC]
+
+
+def jobicy(query: str, page: int, cfg: dict) -> list[dict]:
+    """jobicy.com API v2 (one page of 50 per query, tag = topic words). jobGeo must be open to France."""
+    if page > 1:
+        return []
+    tag = " ".join(_topic(query)) or "developer"
+    d = _get_json("https://jobicy.com/api/v2/remote-jobs?" + urllib.parse.urlencode({"count": 50, "tag": tag}))
+    out = []
+    for j in d.get("jobs", []):
+        loc = j.get("jobGeo") or ""
+        if loc and not _OPEN_TO_FR.search(loc):
+            continue
+        out.append(_remote_row(j.get("companyName"), j.get("jobTitle"), j.get("url", ""), "Remote: " + (loc or "Anywhere"),
+                               j.get("pubDate"), j.get("jobDescription")))
+    return out
+
+
+_WWR: list = []
+_WWR_FEEDS = ("remote-programming-jobs", "remote-back-end-programming-jobs", "remote-full-stack-programming-jobs",
+              "remote-devops-sysadmin-jobs")
+
+
+def weworkremotely(query: str, page: int, cfg: dict) -> list[dict]:
+    """weworkremotely.com category RSS feeds, fetched once per run, filtered by the query's topic words in the title."""
+    if page > 1:
+        return []
+    if not _WWR:
+        import xml.etree.ElementTree as ET
+        for f in _WWR_FEEDS:
+            req = urllib.request.Request(f"https://weworkremotely.com/categories/{f}.rss", headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                root = ET.fromstring(resp.read())
+            for it in root.iter("item"):
+                g = lambda k: (it.findtext(k) or "").strip()  # noqa: E731
+                if not any(x["url"] == g("link") for x in _WWR):
+                    _WWR.append({"title": g("title"), "region": g("region"), "url": g("link"), "date": g("pubDate"),
+                                 "desc": g("description")})
+    words = _topic(query)
+    out = []
+    for j in _WWR:
+        company, _, title = j["title"].partition(": ")
+        if words and not all(w in title.lower() for w in words):
+            continue
+        if not words and not re.search(r"junior|entry|graduate|jr\b", title.lower()):
+            continue
+        if j["region"] and not _OPEN_TO_FR.search(j["region"]):
+            continue
+        out.append(_remote_row(company, title or company, j["url"], "Remote: " + (j["region"] or "Anywhere"), j["date"],
+                               j["desc"]))
+    return out
+
+
+PORTALS = {"linkedin": linkedin, "freehire": freehire, "remotive": remotive, "himalayas": himalayas,
+           "remoteok": remoteok, "jobicy": jobicy, "weworkremotely": weworkremotely,
+           "jobijoba": jobijoba, "hellowork": hellowork}  # HelloWork last (candidate 2026-11-29)
 FR_ONLY = {"hellowork", "jobijoba"}  # French-language boards: English queries return noise
+LANG_ONLY = {p: "fr" for p in FR_ONLY}  # portal -> the only query language it gets (plugins set LANG)
+
+
+def _load_plugins() -> list[str]:
+    """Portal plugins: tools/portals/<name>.py (shipped) and user/portals/<name>.py (the user's own).
+    Each defines search(query, page, cfg) -> [{"company","title","url","location","posted"[,"description"]}]
+    and optionally LANG = "<code>" (only queries in that language). A plugin never replaces a built-in portal.
+    Returns the problems found (a broken plugin is skipped, never fatal)."""
+    import importlib.util
+    import paths
+    problems = []
+    for folder in (ROOT / "tools" / "portals", paths.USER / "portals"):
+        for f in sorted(folder.glob("[a-z]*.py")) if folder.is_dir() else []:
+            name = f.stem
+            if name in PORTALS:
+                problems.append(f"{f.as_posix()}: '{name}' is already a portal, skipped")
+                continue
+            try:
+                spec = importlib.util.spec_from_file_location(f"portal_{name}", f)
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                fn = mod.search
+            except Exception as e:  # noqa: BLE001 - report and keep the built-ins working
+                problems.append(f"{f.as_posix()}: {type(e).__name__}: {str(e)[:120]}")
+                continue
+            PORTALS[name] = fn
+            if getattr(mod, "LANG", ""):
+                LANG_ONLY[name] = mod.LANG
+    return problems
+
+
+PLUGIN_PROBLEMS = _load_plugins()
 
 
 def _crawl(p: str, queries, pages: int, cfg: dict, out: "queue.Queue") -> None:
@@ -133,7 +306,7 @@ def _crawl(p: str, queries, pages: int, cfg: dict, out: "queue.Queue") -> None:
     fn = PORTALS[p]
     try:
         for q in queries:
-            if p in FR_ONLY and q["lang"] != "fr":
+            if p in LANG_ONLY and q["lang"] != LANG_ONLY[p]:
                 continue
             for page in range(1, pages + 1):
                 err, hits = "", []
@@ -224,6 +397,12 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 0
     argv = list(argv)
+    if "--list" in argv:
+        for name in PORTALS:
+            print(name + (f"  (only {LANG_ONLY[name]} queries)" if name in LANG_ONLY else ""))
+        for msg in PLUGIN_PROBLEMS:
+            print(f"portal plugin: {msg}")
+        return 0
     track = tracks.from_argv(argv)
     if argv and argv[0] == "ingest":
         portal = argv[argv.index("--portal") + 1] if "--portal" in argv else "browser"
@@ -231,6 +410,8 @@ def main(argv: list[str]) -> int:
         text = Path(files[0]).read_text(encoding="utf-8-sig") if files else sys.stdin.read()
         return ingest(portal, text, track)
     portals = argv[argv.index("--portals") + 1].split(",") if "--portals" in argv else tracks.config(track).get("portals", list(PORTALS))
+    for msg in PLUGIN_PROBLEMS:
+        print(f"portal plugin: {msg}")
     bad = [p for p in portals if p not in PORTALS]
     if bad:
         print(f"unknown portal(s) {bad}; scriptable: {list(PORTALS)}")

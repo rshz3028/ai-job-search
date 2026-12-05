@@ -229,6 +229,81 @@
       "preset": "talentsoft",
       "account": "workday_account",
       "login_url": "https://emeis-career.talent-soft.com/my-account/log-in.aspx"
+    },
+    "francetravail": {
+      "preset": "generic",
+      "account": "francetravail_id",
+      "login_url": "https://candidat.francetravail.fr/espacepersonnel/",
+      "ok_url": "^https://candidat\\.francetravail\\.fr/(espacepersonnel|offres)",
+      "verify": true
+    },
+    "workday-resideetudes": {
+      "preset": "workday",
+      "account": "workday_account",
+      "login_url": "https://resideetudes.wd3.myworkdayjobs.com/JOBS_RESIDE_ETUDES/login"
+    },
+    "lynx-rh": {
+      "preset": "generic",
+      "account": "workday_account",
+      "login_url": "https://app.lynx-rh.com/jobs/5165c18c-2433-4c5f-9ed3-9389b7d924d6?agency_id=03247e08-4e51-4ef8-ba07-a4a7de209e3c"
+    },
+    "leboncoin": {
+      "preset": "generic",
+      "account": "workday_account",
+      "login_url": "https://auth.leboncoin.fr/login/"
+    },
+    "sf-prodigiosip": {
+      "preset": "successfactors",
+      "account": "workday_account",
+      "login_url": "https://career5.successfactors.eu/career?company=prodigiosiP&navBarLevel=MY_PROFILE"
+    },
+    "talentsoft-actia-recrutement": {
+      "preset": "talentsoft",
+      "account": "workday_account",
+      "login_url": "https://actia-recrutement.talent-soft.com/my-account/log-in.aspx",
+      "signup_link": "input[name$=btnCreateAccount]"
+    },
+    "sf-avllistgmb": {
+      "preset": "successfactors",
+      "account": "workday_account",
+      "login_url": "https://career2.successfactors.eu/career?company=avllistgmb&navBarLevel=MY_PROFILE"
+    },
+    "himalayas": {
+      "preset": "generic",
+      "account": "workday_account",
+      "login_url": "https://himalayas.app/login",
+      "signup_url": "https://himalayas.app/signup/talent"
+    },
+    "sapsf": {
+      "preset": "generic",
+      "account": "workday_account",
+      "login_url": "https://career55.sapsf.eu/careers?company=volvoinfor"
+    },
+    "apec": {
+      "preset": "generic",
+      "account": "workday_account",
+      "login_url": "https://www.apec.fr/candidat/recherche-emploi/postuler-a-une-offre.html#candidature/promotion/179893188W?to=ext"
+    },
+    "lindustrie-recrute": {
+      "preset": "generic",
+      "account": "workday_account",
+      "login_url": "https://www.lindustrie-recrute.fr/candidat/connexion/",
+      "signup_url": "https://www.lindustrie-recrute.fr/candidat/inscription/"
+    },
+    "workday-hitachi": {
+      "preset": "workday",
+      "account": "workday_account",
+      "login_url": "https://hitachi.wd1.myworkdayjobs.com/hitachi/login"
+    },
+    "atos": {
+      "preset": "generic",
+      "account": "workday_account",
+      "login_url": "https://jobs.atos.net/talentcommunity/apply/1459745633/?locale=en_US"
+    },
+    "mercor": {
+      "preset": "generic",
+      "account": "workday_account",
+      "login_url": "https://work.mercor.com/explore"
     }
   }
 }

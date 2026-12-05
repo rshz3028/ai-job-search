@@ -1,4 +1,4 @@
-# Employers never applied to (candidate rule 2026-11-13): defence / nuclear sites screen out
+﻿# Employers never applied to (candidate rule 2026-11-13): defence / nuclear sites screen out
 # non-EU nationals (habilitation). One lowercase substring per line, matched on the company name.
 # next_job.py drops these; add a line instead of writing a note elsewhere.
 thales
@@ -52,3 +52,9 @@ safran power units
 ratier-figeac
 cose
 safran spacecraft propulsion
+fregate systems
+secan
+Dynamit Nobel Defence
+# parrot: military drones (ANAFI USA for US Army, ANAFI UKR), added 2026-11-29
+parrot
+Kontron Modular Computers

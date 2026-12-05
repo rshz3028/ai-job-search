@@ -4,7 +4,7 @@ Deterministic bookkeeping only; contact discovery and email writing are done
 by Claude following .claude/commands/outreach.md.
 
   python tools/outreach.py candidates [--min-days 3] [--max-days 45]
-                                      [--limit 15] [--company X] [--all-types]
+                                      [--limit 15] [--company X] [--all-types] [--track T]
       JSON list of tracked applications eligible for an outreach email.
   python tools/outreach.py log --company C --role R --date D --status S
                                [--to EMAIL] [--name N] [--title T]
@@ -104,11 +104,16 @@ def candidates(args) -> list[dict]:
     _, rows = read_csv(TRACKER)
     done = contacted_keys()
     today = dt.date.today()
+    wanted = {"internship", ""}
+    if getattr(args, "track", None):
+        sys.path.insert(0, str(REPO / "tools"))
+        import tracks
+        wanted = {tracks.meta(args.track)["role_type"]}
     out = []
     for row in rows:
         if row.get("status", "").strip() != "applied":
             continue
-        if not args.all_types and row.get("role_type", "").strip() not in ("internship", ""):
+        if not args.all_types and row.get("role_type", "").strip() not in wanted:
             continue
         if args.company and args.company.lower() not in row["company"].lower():
             continue
@@ -206,6 +211,7 @@ def main(argv=None) -> int:
     c.add_argument("--limit", type=int, default=15)
     c.add_argument("--company")
     c.add_argument("--all-types", action="store_true")
+    c.add_argument("--track", help="only this pipeline track's role_type (default: internship)")
     l = sub.add_parser("log")
     for k in ("company", "role", "date", "status"):
         l.add_argument(f"--{k}", required=True)

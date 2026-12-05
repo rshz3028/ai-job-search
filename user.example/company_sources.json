@@ -1,0 +1,9 @@
+{
+  "_doc": "Company lists for tools/companies.py collect. kind: detail | links | json (see the tool docstring). category feeds the export order in `priority`. A source whose robots.txt disallows the path is skipped automatically.",
+  "priority": ["battery", "embedded", "automotive", "emc", "motorsport", "aerospace", "other"],
+  "sources": {
+    "fsg_partners": {"kind": "detail", "list": "https://www.formulastudent.de/partners/", "detail": "^/partners/[a-z0-9-]+/?$", "category": "motorsport", "country": "DE"},
+    "mondial_paris": {"kind": "detail", "list": "https://mondial.paris/les-exposants", "detail": "^/exposants/[a-z0-9-]+/?$", "category": "automotive", "country": "FR"},
+    "cara_members": {"kind": "detail", "list": "https://www.cara.eu/fr/notre-reseau/annuaire-des-membres/?fwp_paged={n}", "pages": [1, 31], "detail": "^/fr/adherent/[a-z0-9-]+/?$", "category": "automotive", "country": "FR"}
+  }
+}

@@ -6,6 +6,7 @@ Config keys (config/bulk.json):
              (open the careers site, apply the filters, read appliedFacets in the jobs POST in DevTools)
   search     optional free-text search ("" = everything under the facets)
   max        optional cap on postings fetched (default 2000)
+  title      optional regex on the list-page title: non-matching postings are never detail-fetched
   workers    optional parallel detail fetches (default 6; 1-2 for tenants that rate-limit, e.g. Airbus)
 
 List: POST <endpoint>/jobs {appliedFacets, limit 20, offset, searchText}; `total` is only on page 1.
@@ -47,6 +48,7 @@ def clean(markup: str) -> str:
 
 def list_paths(cfg: dict, get=http) -> list[str]:
     ep, cap = cfg["endpoint"].rstrip("/"), int(cfg.get("max", 2000))
+    want = re.compile(cfg["title"], re.I) if cfg.get("title") else None  # list-level filter: no detail fetch
     paths, off, total = [], 0, None
     while off < cap:
         d = get(ep + "/jobs", {"appliedFacets": cfg.get("facets", {}), "limit": PAGE, "offset": off,
@@ -55,7 +57,8 @@ def list_paths(cfg: dict, get=http) -> list[str]:
             break
         total = total or d.get("total") or 0
         page = d.get("jobPostings") or []
-        paths += [j["externalPath"] for j in page if j.get("externalPath") and j["externalPath"] not in paths]
+        paths += [j["externalPath"] for j in page if j.get("externalPath") and j["externalPath"] not in paths
+                  and (not want or want.search(j.get("title", "")))]
         off += PAGE
         if not page or off >= total:
             break

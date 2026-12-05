@@ -59,6 +59,23 @@ def pop_opt(args, flag):
     return v
 
 
+def track_role_type(pid) -> str:
+    """role_type of the track posting <pid> belongs to (user/tracks header); internship when unknown."""
+    if pid in (None, ""):
+        return "internship"
+    try:
+        import jobsdb
+        import tracks
+        con = jobsdb.connect()
+        try:
+            r = con.execute("SELECT track FROM postings WHERE id=?", (int(pid),)).fetchone()
+        finally:
+            con.close()
+        return tracks.meta(r["track"])["role_type"] if r and r["track"] else "internship"
+    except Exception:  # noqa: BLE001 - drafting must not fail on the lookup
+        return "internship"
+
+
 def mark_db(pid, what, reason=""):
     """Also move posting <pid> in data/jobs.db (saves the separate `pipeline.py mark` call).
     Never downgrades: drafted is not applied over applied / queued / closed. A db problem only warns."""
@@ -170,6 +187,16 @@ def cmd_draft(args):
             die(f"replace: text not found: {old[:60]!r}")
         o, n = json.dumps(old, ensure_ascii=False)[1:-1], json.dumps(new, ensure_ascii=False)[1:-1]
         cv_t, co_t = cv_t.replace(o, n), co_t.replace(o, n)
+    # profile-owned fields (name, photo, contact, languages, education / experience titles and dates, letter
+    # sender block) always come from user/profile.json, whatever the source document said
+    try:
+        import user_profile
+        if user_profile.load():
+            cv, co = json.loads(cv_t), json.loads(co_t)
+            if user_profile.hydrate_cv(cv) + user_profile.hydrate_letter(co):
+                cv_t, co_t = json.dumps(cv, ensure_ascii=False, indent=1), json.dumps(co, ensure_ascii=False, indent=1)
+    except (ImportError, ValueError, OSError) as exc:
+        print(f"WARN profile hydration skipped: {exc}")
     d_cv.write_text(cv_t + "\n", encoding="utf-8")
     d_co.write_text(co_t + "\n", encoding="utf-8")
 
@@ -181,8 +208,13 @@ def cmd_draft(args):
         post = Path(spec["posting_file"]).read_text(encoding="utf-8-sig")
     jp = app / "job_posting.md"
     if post and not jp.exists():
+        # Untrusted text: archive only what posting_guard leaves (hidden text dropped, verdict line kept,
+        # never an excerpt of what it removed), so a later session never re-reads a stripped payload.
+        from tracks.common import guard_text
+        post, alarm = guard_text(post)
+        verdict = f"- posting_guard: ⚠ {alarm}\n" if alarm else "- posting_guard: clean\n"
         jp.write_text(f"# {spec['role']}\n- Company: {spec['company']}\n- Source: {spec.get('url', '')}\n"
-                      f"- Saved: {dt.date.today().isoformat()}\n\n{post.strip()}\n", encoding="utf-8")
+                      f"- Saved: {dt.date.today().isoformat()}\n{verdict}\n{post.strip()}\n", encoding="utf-8")
 
     rel = lambda p: p.relative_to(ROOT).as_posix()  # noqa: E731
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "build_verify.py"), rel(d_cv), rel(d_co),
@@ -211,7 +243,7 @@ def cmd_draft(args):
     buf = io.StringIO()
     with redirect_stdout(buf):
         tracker.cmd_add([f"company={spec['company']}", f"role={spec['role']}",
-                         f"role_type={spec.get('role_type', 'internship')}", "status=drafted",
+                         f"role_type={spec.get('role_type') or track_role_type(pid)}", "status=drafted",
                          f"fit_rating={spec.get('fit', '')}", f"channel={spec.get('site', '')}",
                          f"cv_file={rel(d_cv)}", f"cover_letter_file={rel(d_co)}", f"source={spec.get('url', '')}"])
     row = re.search(r"^\s*added\s+(\d+)", buf.getvalue())
@@ -248,7 +280,7 @@ def cmd_done(args):
     files = ", ".join(sorted(p.name for p in d.glob("*.pdf"))) or "(none in folder)"
     (d / "submission.md").write_text(
         f"# Submission: {g['company']}, {g['role']}\n- Date: {today}\n- Channel: {site}\n"
-        f"- URL: {url or g['source']}\n- Files: {files}\n- Form: {form or 'standard fields from profile.local.json'}\n"
+        f"- URL: {url or g['source']}\n- Files: {files}\n- Form: {form or 'standard fields from the profile'}\n"
         f"- Confirmation: {conf}\n", encoding="utf-8")
     print(f"SUBMITTED row {n} | {g['company'][:30]} | {site} | {d.relative_to(ROOT).as_posix()}/submission.md")
     mark_db(pid, "applied")

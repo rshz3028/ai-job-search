@@ -1,0 +1,27 @@
+{
+  "_doc": "Market pack: what a track in this country starts from. /new-track copies portals, browser_boards and the gate list into user/tracks/<name>.json and sets \"market\". gate_words are OR-ed onto the named gates of tools/tracks/rules.py for tracks with this market; fluent_local is this market's 'fluent local language required' gate. Engine data, no personal facts.",
+  "market": "fr",
+  "country": "France",
+  "query_langs": ["fr", "en"],
+  "portals": ["linkedin", "freehire", "jobijoba", "hellowork"],
+  "browser_boards": {
+    "jobteaser": "https://www.jobteaser.com",
+    "wttj": "https://www.welcometothejungle.com",
+    "indeed": "https://fr.indeed.com",
+    "glassdoor": "https://www.glassdoor.fr",
+    "apec": "https://www.apec.fr",
+    "francetravail": "https://candidat.francetravail.fr"
+  },
+  "deal": ["clearance", "fluent_local", "defence"],
+  "gate_words": {
+    "fluent_local": "francais (courant|natif|exige|indispensable|obligatoire)|(maitrise|excellente maitrise) (parfaite )?du francais|fluent (in )?french|native french|french (is )?(mandatory|required)|professional french",
+    "clearance": "habilitation|secret defense|confidentiel defense|nationalite (francaise|europeenne)|ressortissant",
+    "alternance": "alternance|apprentissage|apprenti\\b|contrat pro",
+    "permanent_contract": "\\bcdi\\b|\\bcdd\\b|\\bvie\\b|v\\.i\\.e|interim",
+    "full_time": "temps plein|\\b35 ?h\\b",
+    "senior": "\\bconfirme\\b|\\bexperimente\\b",
+    "management": "chef d.?equipe|responsable d.?equipe"
+  },
+  "internship_words": "\\bstage\\b|stagiaire|\\bpfe\\b|\\btfe\\b|convention de stage",
+  "notes": "Internships need a convention de stage from the school; gratification is legally due above 2 months. Many large employers use Workday, SuccessFactors, Taleo and Teamtailor (python tools/ats list)."
+}

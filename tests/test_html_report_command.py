@@ -46,19 +46,19 @@ class HtmlReportCommandFileTests(unittest.TestCase):
 class HtmlReportTrackerFieldTests(unittest.TestCase):
     """The dashboard is a consumer of every tracker column: the Step 1 field
     enumeration and the Step 3 table columns must stay in phase with the
-    canonical 14-column header (apply.md /outcome.md Step 1.1), so a future
+    canonical 14-column header (outcome.md Step 1.1), so a future
     column addition cannot silently vanish from the dashboard the way
     `deadline` did."""
 
     # Derived, never copied: a header literal repeated in this file drifts in
-    # lockstep with the spec it polices - add a 15th column to apply.md and a
+    # lockstep with the spec it polices - add a 15th column to outcome.md and a
     # stale hardcoded 14-column list still passes every comparison here (a
     # 14-column string is a substring of a 15-column header). Reading the
-    # canonical line back from apply.md makes the simulated drift fail with a
+    # canonical line back from outcome.md makes the simulated drift fail with a
     # clean list diff naming the missing column instead.
     CANONICAL_HEADER = re.search(
         r"^\s*(date,company,[a-z_,]+)$",
-        (REPO_ROOT / ".claude" / "commands" / "apply.md").read_text(encoding="utf-8"),
+        (REPO_ROOT / ".claude" / "commands" / "outcome.md").read_text(encoding="utf-8"),
         re.M,
     ).group(1).split(",")
 

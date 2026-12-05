@@ -1,4 +1,4 @@
-"""Track: internship (4-6 months, engineering, France). Config: config/tracks/internship.json.
+"""Track: internship (4-6 months, engineering, France). Config: user/tracks/internship.json.
 
 decide(): already handled -> internship title -> engineering title -> deal-breakers -> keyword fit score.
 """
@@ -8,7 +8,7 @@ import json
 import re
 from pathlib import Path
 
-from .common import CLEARANCE, DEFENCE, FLUENT_FR, ROOT, fold, handled
+from .common import CLEARANCE, DEFENCE, FLUENT_FR, config_gate, ROOT, fold, handled
 
 SIGNALS_FILE = ROOT / "config" / "interview_signals.json"  # evidence: docs/interview_signals.md
 
@@ -121,6 +121,9 @@ def decide(row, desc: str, lk, min_score: int):
     if v:
         return v
     t = row["title"] or ""
+    why = config_gate("internship", t, desc)
+    if why:
+        return "discarded", 0, "", "", "deal-breaker: " + why
     ft = fold(t)
     if not TITLE_OK.search(ft):
         return "discarded", None, "", "", "not an internship title"

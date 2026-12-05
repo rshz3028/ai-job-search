@@ -3,8 +3,7 @@
 
 One cached index (job_scraper/lookup.json, rebuilt automatically when a source changes) over:
   * job_search_tracker.csv          every row (status drafted/applied/rejected/interview/...)
-  * job_scraper/seen_jobs.json      scrape history (skipped, expired, ranked, applied, ...)
-  * job_scraper/skipped.tsv         in-session skips with a reason (append with `skip`)
+  * job_scraper/skipped.tsv         every skip with a reason (append with `skip`; `pipeline.py mark skipped` writes here too)
   * job_scraper/excluded_employers.txt
 
 A new posting is a HIT when its portal id (LinkedIn numeric id, WTTJ slug, JobTeaser uuid)
@@ -32,11 +31,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TRACKER = ROOT / "job_search_tracker.csv"
-SEEN = ROOT / "job_scraper" / "seen_jobs.json"
 SKIPS = ROOT / "job_scraper" / "skipped.tsv"
 EXCL = ROOT / "job_scraper" / "excluded_employers.txt"
 CACHE = ROOT / "job_scraper" / "lookup.json"
-SOURCES = [TRACKER, SEEN, SKIPS, EXCL]
+SOURCES = [TRACKER, SKIPS, EXCL]
 
 CO_DROP = {"group", "groupe", "france", "sas", "sa", "inc", "ltd", "llc", "gmbh", "se", "co", "the",
            "company", "fr", "1", "s", "corp", "corporation", "acquired", "by"}
@@ -119,16 +117,6 @@ def build() -> dict:
                      "ids": sorted(ids_in(g["source"] + " " + g["notes"] + " " + g["role"])),
                      "s": g["status"], "why": f"r{n} {g['date']} {g['role_type']} fit {g['fit_rating']}",
                      "lbl": f"{g['company'][:24]} | {g['role'][:55]}"})
-    if SEEN.exists():
-        seen = json.loads(SEEN.read_text(encoding="utf-8-sig")).get("seen", {})
-        for k, v in seen.items():
-            st = v.get("status") or "seen"
-            if st in ("new", "ranked"):
-                continue  # scraped but undecided: not a reason to skip
-            recs.append({"c": co_key(v.get("company", "")), "t": t_toks(v.get("title", "")),
-                         "ids": sorted(ids_in(v.get("url", ""))), "s": st,
-                         "why": f"seen {v.get('first_seen', '')} fit {v.get('fit', '')} {v.get('reason', '')}"[:90],
-                         "lbl": f"{v.get('company', '')[:24]} | {v.get('title', '')[:55]}"})
     if SKIPS.exists():
         for line in SKIPS.read_text(encoding="utf-8").splitlines():
             p = line.split("\t")

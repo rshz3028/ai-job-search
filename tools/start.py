@@ -3,7 +3,8 @@
 
   python tools/start.py [--limit 3]
 
-Prints at most ~8 lines: inbox freshness, internship counts, open claims, queued items, next jobs (one line each).
+Prints a short screen: inbox freshness, tracker counts and next jobs per active track (tools/tracks: paused tracks
+are left out), open claims, queued items.
 Everything runs in this one process (no child Python per section), so it costs one interpreter start.
 """
 from __future__ import annotations
@@ -27,15 +28,35 @@ def section(label: str, fn) -> None:
 
 def inbox() -> None:
     import inbox_state
-    print("inbox:", inbox_state.status_line()[:110])
+    line = inbox_state.status_line()
+    print("inbox:", line[:110])
+    if line.startswith("due"):
+        # Read both inboxes over IMAP and print the digest here (tools/inbox_triage.py); marks the check only
+        # when every inbox was read. Inboxes without an app password print NOT CHECKED: check those by hand.
+        import inbox_triage
+        if any(inbox_triage._password(a) for a in inbox_triage.accounts()):
+            inbox_triage.digest(None, mark=True)
+        else:
+            print("inbox: no IMAP app password yet -> ! python tools/inbox.py set <email> (then inbox.py test)")
+
+
+def setup() -> None:
+    """One line while the essentials (profile, an own track, inbox passwords) are missing (tools/bootstrap.py)."""
+    import bootstrap
+    line = bootstrap.setup_line()
+    if line:
+        print(line)
 
 
 def counts() -> None:
+    import tracks
     h, recs, _, _ = tracker.load()
-    c = Counter(r[6] for r in recs[1:] if len(r) > 6 and r[4] == "internship")
-    sent = sum(v for k, v in c.items() if k not in ("drafted", "withdrawn"))
-    print(f"internships: {sent} sent ({c['applied']} applied, {c['interview']} interview, {c['rejected']} rejected), "
-          f"{c['drafted']} drafted not sent")
+    for t in tracks.names(active_only=True):
+        rt = tracks.meta(t)["role_type"]
+        c = Counter(r[6] for r in recs[1:] if len(r) > 6 and r[4] == rt)
+        sent = sum(v for k, v in c.items() if k not in ("drafted", "withdrawn"))
+        print(f"{t}: {sent} sent ({c['applied']} applied, {c['interview']} interview, {c['rejected']} rejected), "
+              f"{c['drafted']} drafted not sent")
 
 
 def claims_and_queue() -> None:
@@ -52,9 +73,11 @@ def claims_and_queue() -> None:
 def next_jobs(limit: int) -> None:
     import jobsdb
     import pipeline
+    import tracks
     con = jobsdb.connect()
     try:
-        pipeline.nxt(con, limit, "internship")  # pipeline database (docs/PIPELINE.md)
+        for t in tracks.names(active_only=True):  # pipeline database (docs/PIPELINE.md)
+            pipeline.nxt(con, limit, t)
         print(jobsdb.stats(con))
     finally:
         con.close()
@@ -64,8 +87,9 @@ def main(argv):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     limit = int(argv[argv.index("--limit") + 1]) if "--limit" in argv else 3
+    section("setup", setup)
     section("inbox", inbox)
-    section("internships", counts)
+    section("counts", counts)
     section("claims", claims_and_queue)
     if limit == 0:
         return

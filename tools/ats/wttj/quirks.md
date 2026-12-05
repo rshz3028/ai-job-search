@@ -1,0 +1,11 @@
+# Welcome to the Jungle: quirks
+
+Read before submitting on Welcome to the Jungle. One bullet per finding, dated; add new ones here (`python tools/ats add wttj "..."`).
+
+- Welcome to the Jungle (2026-11-09): the Chrome extension refused the Apply click (site permission), so leave those to the candidate unless the permission changes.
+- Welcome to the Jungle (2026-11-16): job search is now behind a login ("matching"); posting pages still open logged out and their Apply link often points at the employer's ATS (Witekio → Trakstar Hire: name, email, phone, CV only). Web-search hits for WTTJ are mostly expired postings: check for "no longer available".
+- Welcome to the Jungle (2026-11-18): /fr/jobs is now a logged-in AI-matching page; logged out it shows no listings. Find postings with WebSearch (allowed_domains welcometothejungle.com) and read the job pages directly; native 'To apply' -> /signup (candidate login).
+- WTTJ via WebSearch (2026-11-18): index is stale — SUEZ Pessac robotics and CESI Dynalog expired, Dunasys 'stage' URL now a CDI; most hits are Thales/MBDA/Naval (excluded). Low yield; JobTeaser/company sites first.
+- WTTJ native apply (2026-11-18, logged in): one modal: prefilled profile, residence is a city combobox (type + pick suggestion), CV radio list + hidden 'Add a new CV' file input (file_upload selects it), cover letter = REQUIRED textarea (paste letter text via setter), one required consent. Success = 'Application sent' modal.
+- WTTJ login (2026-11-21): the scripted email/password login fails ('Target page ... has been closed'); the candidate signed in by hand in the job Chrome, and the session persists (portal_login.py status wttj -> already). portals.json wttj now has sso 'with linkedin' as the fallback when the session expires. Do not retry the password login.
+- Station F job board (jobs.stationf.co, 2026-12-03): Postuler opens a cross-origin welcomekit.co/candidates/new iframe; navigate the tab to the iframe src to fill by JS. Fields: name, current position, email, phone, address, CV (required), website/LinkedIn, cover-letter textarea, consent checkbox (hidden 0 + checkbox 1: click the visible box). Visible reCAPTCHA v2 checkbox before Apply -> candidate ticks it and submits. (2026-12-03)

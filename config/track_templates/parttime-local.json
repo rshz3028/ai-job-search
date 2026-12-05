@@ -1,0 +1,67 @@
+{
+  "_doc": "Template: part-time / student job near the user (kind postings). limits.max_hours caps weekly hours; module 'parttime' applies the language gate and hands-on scoring.",
+  "track": {
+    "name": "parttime",
+    "kind": "postings",
+    "module": "parttime",
+    "status": "active",
+    "role_type": "part_time",
+    "label": "Part-time job, local",
+    "daily_cap": null,
+    "documents": "parttime_cv.py",
+    "rules": [
+      "max_hours",
+      "no_clearance",
+      "language_max",
+      "no_defence"
+    ],
+    "maturity": "new"
+  },
+  "limits": {
+    "max_hours": 20,
+    "exclude": []
+  },
+  "location": "<city>",
+  "linkedin_distance_mi": 15,
+  "jobage_days": 14,
+  "portals": [
+    "linkedin",
+    "jobijoba"
+  ],
+  "roster": {
+    "_doc": "tools/roster.py hunt: rounds of `batch` best ready queries until --target new fits. widen = per-round setting steps used when a round brings nothing new.",
+    "batch": 24,
+    "rounds": 10,
+    "cool_after": 2,
+    "cool_days": 3,
+    "noise_new": 40,
+    "dead_after": 4,
+    "revive_days": 21,
+    "widen": [
+      {},
+      {
+        "jobage_days": 30
+      },
+      {
+        "jobage_days": 30,
+        "pages": 2
+      },
+      {
+        "jobage_days": 60,
+        "pages": 3
+      }
+    ]
+  },
+  "families": [
+    {
+      "name": "student jobs",
+      "weight": 8,
+      "always": true,
+      "profile": [],
+      "en": [
+        "part time student job"
+      ],
+      "fr": []
+    }
+  ]
+}

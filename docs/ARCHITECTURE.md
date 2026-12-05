@@ -2,7 +2,7 @@
 
 Technical reference for this fork of [ai-job-search](https://github.com/MadsLorentzen/ai-job-search). It covers what the system is made of, where state lives, how documents are built and checked, and where the trust boundaries are.
 
-For the step-by-step workflows (scrape, rank, apply, submit, follow-up), see [WORKFLOWS.md](WORKFLOWS.md).
+For the step-by-step workflows (scrape, rank, apply, submit, follow-up), see [PIPELINE.md](PIPELINE.md) and [apply_playbook.md](apply_playbook.md).
 
 All diagrams are [Mermaid](https://mermaid.js.org/) and render directly on GitHub.
 
@@ -87,8 +87,8 @@ flowchart TB
 
     subgraph L5["5 · Rendering (templates/)"]
         direction LR
-        r_cv["cv/rishi-sidebar/build.js"]
-        r_cl["cover_letters/rishi-plain/build.js"]
+        r_cv["cv/sidebar/build.js"]
+        r_cl["cover_letters/plain/build.js"]
         r_pdf["docx2pdf.ps1 (Word COM)"]
     end
 
@@ -250,9 +250,9 @@ Every CV and cover letter is generated from **grounded content only**: the candi
 ```mermaid
 flowchart LR
     subgraph inputs["Grounded inputs"]
-        prof["01-candidate-profile.md<br/>(from RISHIKESH_PROFILE_EXPORT.md)"]
-        mods["project_modules.json<br/>(per-aspect project blocks)"]
-        priv["profile.local.json<br/>(contact details, gitignored)"]
+        prof["user/profile.json<br/>(the one profile: facts, contact, modules, screening)"]
+        mods["user_profile.py show modules<br/>(per-aspect project blocks)"]
+        priv["user/tracks/*.json<br/>(one config per job situation)"]
     end
 
     posting["Posting text<br/>(cleaned by posting_guard.py)"]
@@ -265,8 +265,8 @@ flowchart LR
     end
 
     subgraph render["Render"]
-        bcv["templates/cv/rishi-sidebar/build.js<br/>(Node + docx)"]
-        bcl["templates/cover_letters/rishi-plain/build.js"]
+        bcv["templates/cv/sidebar/build.js<br/>(Node + docx)"]
+        bcl["templates/cover_letters/plain/build.js"]
         d2p["docx2pdf.ps1<br/>(Word COM export)"]
     end
 
@@ -296,8 +296,8 @@ flowchart LR
 
 **Document rules** enforced in this pipeline:
 
-- CV: 1 page, `rishi-sidebar`, 4 projects at most with 2 modules each, in English unless the posting is French-speaking.
-- Letter: 1 page, `rishi-plain`, written in the posting's language.
+- CV: 1 page, `sidebar`, 4 projects at most with 2 modules each, in English unless the posting is French-speaking.
+- Letter: 1 page, `plain`, written in the posting's language.
 - Availability is always "available immediately, with a convention de stage". No graduation, start or permit dates are ever printed.
 - Gaps are left out, never hedged.
 
@@ -411,7 +411,7 @@ python tools/lint_skills.py
   agents/             posting-fetcher, posting-scorer, application-reviewer
 .agents/skills/       portal search skills (LinkedIn CLI, JobTeaser extract.js, ...)
 tools/                deterministic Python/JS helpers (see table above)
-templates/            DOCX templates: cv/rishi-sidebar, cover_letters/rishi-plain
+templates/            DOCX templates: cv/sidebar, cover_letters/plain
 tests/                unittest suite run by CI on Ubuntu and Windows
 job_scraper/          seen_jobs.json (gitignored), excluded_employers.txt
 results/              public, non-personal results per job type

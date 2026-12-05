@@ -12,7 +12,6 @@ job_search_tracker.csv stays the record of applications (stage III). The databas
 `pipeline.py sync` copies tracker statuses back onto matching postings.
 
   python tools/jobsdb.py init                   # create tables (idempotent)
-  python tools/jobsdb.py import-legacy          # one-time: seen_jobs.json + cached postings -> postings
   python tools/jobsdb.py stats
   python tools/jobsdb.py show <id>
   python tools/jobsdb.py list [--stage fit] [--limit 20] [--portal linkedin] [--q text]
@@ -46,7 +45,15 @@ CREATE TABLE IF NOT EXISTS search_runs(
   id INTEGER PRIMARY KEY, ts TEXT, portal TEXT, query TEXT, found INTEGER, new INTEGER, error TEXT);
 CREATE TABLE IF NOT EXISTS portal_logins(
   portal TEXT PRIMARY KEY, last_try TEXT, result TEXT, detail TEXT);
+CREATE TABLE IF NOT EXISTS track_metrics(
+  id INTEGER PRIMARY KEY, ts TEXT, track TEXT, since TEXT, tokens INTEGER, steps TEXT,
+  sent INTEGER, replies INTEGER, skipped_after_read INTEGER, per_sent INTEGER);
+CREATE TABLE IF NOT EXISTS learned(
+  id INTEGER PRIMARY KEY, ts TEXT, track TEXT, kind TEXT, rule TEXT, status TEXT, evidence TEXT);
 """
+# postings columns added after the first schema (ALTER on open; old dbs migrate in place)
+EXTRA_COLS = {"postings": {"track": "TEXT DEFAULT 'internship'", "contact_email": "TEXT", "contact_source": "TEXT"},
+              "keywords": {"track": "TEXT DEFAULT 'internship'"}}
 
 
 def now() -> str:
@@ -62,10 +69,11 @@ def connect(path: Path = DB_PATH) -> sqlite3.Connection:
     con = sqlite3.connect(path)
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
-    for table in ("keywords", "postings"):  # tracks (tools/tracks): every query and posting belongs to one
+    for table, extra in EXTRA_COLS.items():  # tracks (tools/tracks): every query and posting belongs to one
         cols = {r[1] for r in con.execute(f"PRAGMA table_info({table})")}
-        if "track" not in cols:
-            con.execute(f"ALTER TABLE {table} ADD COLUMN track TEXT DEFAULT 'internship'")
+        for col, decl in extra.items():
+            if col not in cols:
+                con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
     con.commit()
     return con
 
@@ -172,43 +180,6 @@ def dedupe(con: sqlite3.Connection, gate: IntakeGate | None = None) -> int:
     return n
 
 
-# ---------------------------------------------------------------- legacy import
-def import_legacy(con: sqlite3.Connection) -> str:
-    seen_path = ROOT / "job_scraper" / "seen_jobs.json"
-    n_new = n_all = 0
-    if seen_path.exists():
-        seen = json.loads(seen_path.read_text(encoding="utf-8-sig")).get("seen", {})
-        for v in seen.values():
-            n_all += 1
-            if upsert(con, company=v.get("company", ""), title=v.get("title", ""), url=v.get("url", ""),
-                      portal=(v.get("portal") or "").replace("-search", ""), location=v.get("location") or "",
-                      posted=v.get("posted_date") or "", query="legacy:seen_jobs"):
-                n_new += 1
-                st = v.get("status") or ""
-                stage = {"skipped": "discarded", "expired": "closed", "applied": "applied"}.get(st)
-                if stage:
-                    con.execute("UPDATE postings SET stage=?, reason=? WHERE key=?",
-                                (stage, f"legacy {st} {v.get('reason', '')}".strip(),
-                                 make_key(v.get("company", ""), v.get("title", ""), v.get("url", ""))))
-    # cached LinkedIn detail texts become descriptions
-    cache = ROOT / "job_scraper" / "postings"
-    n_desc = 0
-    if cache.exists():
-        for f in cache.glob("*.txt"):
-            r = con.execute("UPDATE postings SET description=? WHERE key=? AND COALESCE(description,'')=''",
-                            (f.read_text(encoding="utf-8", errors="replace"), f"linkedin:{f.stem}"))
-            n_desc += r.rowcount
-    con.commit()
-    return f"legacy import: {n_all} seen_jobs entries, {n_new} new postings, {n_desc} descriptions attached"
-
-
-# ---------------------------------------------------------------- CLI
-def fmt(r: sqlite3.Row) -> str:
-    sc = "" if r["score"] is None else r["score"]
-    return (f"{r['id']:>5} | {r['stage']:<9} | {sc!s:>3} | {(r['company'] or '')[:24]:<24} | "
-            f"{(r['title'] or '')[:62]} | {(r['location'] or '')[:18]} | {r['url'] or ''}")
-
-
 def stats(con: sqlite3.Connection, track: str | None = None) -> str:
     w, a = ("WHERE track=?", (track,)) if track else ("", ())
     rows = con.execute(f"SELECT stage, COUNT(*) n FROM postings {w} GROUP BY stage", a).fetchall()
@@ -233,8 +204,6 @@ def main(argv: list[str]) -> int:
 
     if cmd == "init":
         print(stats(con))
-    elif cmd == "import-legacy":
-        print(import_legacy(con))
         print(stats(con))
     elif cmd == "stats":
         print(stats(con))

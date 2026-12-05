@@ -22,7 +22,8 @@ import app  # noqa: E402
 import jobsdb  # noqa: E402
 import search_all  # noqa: E402
 import seen  # noqa: E402
-import start  # noqa: E402
+import start
+import tracks  # noqa: E402
 
 REAL_CONNECT, REAL_GATE = jobsdb.connect, jobsdb.IntakeGate
 
@@ -118,17 +119,17 @@ class StartInProcess(unittest.TestCase):
         recs = [hdr, ["d", "A", "", "r", "internship", "", "applied"], ["d", "B", "", "r", "internship", "", "drafted"]]
         out = io.StringIO()
         with mock.patch.object(subprocess, "run", side_effect=AssertionError("spawned a process")), \
-                mock.patch.object(start.tracker, "load", lambda: (hdr, recs, "", [])), redirect_stdout(out):
+                mock.patch.object(start.tracker, "load", lambda: (hdr, recs, "", [])),                 mock.patch.object(tracks, "names", lambda active_only=False: ["internship"]), redirect_stdout(out):
             start.main(["--limit", "0"])
         text = out.getvalue()
-        self.assertRegex(text, r"^inbox: (fresh|due)")
-        self.assertIn("internships: 1 sent (1 applied, 0 interview, 0 rejected), 1 drafted not sent", text)
+        self.assertRegex(text, r"(?m)^inbox: (fresh|due)")
+        self.assertIn("internship: 1 sent (1 applied, 0 interview, 0 rejected), 1 drafted not sent", text)
 
     def test_failing_section_does_not_stop_the_rest(self):
         out = io.StringIO()
         with mock.patch.object(start.tracker, "load", side_effect=OSError("locked")), redirect_stdout(out):
             start.main(["--limit", "0"])
-        self.assertIn("internships: error OSError: locked", out.getvalue())
+        self.assertIn("counts: error OSError: locked", out.getvalue())
         self.assertIn("inbox:", out.getvalue())
 
 

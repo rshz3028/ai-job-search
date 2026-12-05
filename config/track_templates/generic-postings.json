@@ -1,0 +1,25 @@
+{
+  "_doc": "A postings track with no Python: decide() comes from the 'decide' block (tools/tracks/rules.py). Copy to user/tracks/<name>.json, rename, then fill families from the profile (python tools/user_profile.py show skills).",
+  "track": {"name": "generic", "kind": "postings", "module": "rules", "status": "active", "role_type": "full_time",
+            "label": "One-line description of the situation", "daily_cap": null,
+            "documents": "app.py draft (docs/apply_playbook.md A)", "rules": ["no_clearance", "no_fluent_french"],
+            "maturity": "new"},
+  "decide": {
+    "min_score": 45,
+    "title_only_slack": 15,
+    "base": 20,
+    "title_ok": "engineer|ingenieur|developer|developpeur|technician|technicien",
+    "title_kill": "sales|commercial|marketing|finance|comptab|\\brh\\b|recrut",
+    "deal": ["clearance", "fluent_french", "senior", "management"],
+    "pos": [["python", 6, "Python"], ["embedded|embarque", 8, "embedded"], ["linux", 4, "Linux"]],
+    "pen": [["javascript|react|angular", 8, "web"]],
+    "signals": false
+  },
+  "limits": {"exclude": []},
+  "location": "France",
+  "jobage_days": 14,
+  "portals": ["linkedin", "wttj", "hellowork"],
+  "families": [
+    {"name": "core", "profile": ["python"], "weight": 8, "en": ["python developer"], "fr": ["developpeur python"]}
+  ]
+}

@@ -45,13 +45,10 @@ class UpskillSkillSpec(unittest.TestCase):
     def test_step2_reads_ranked_jobs_with_moderate_fit_floor(self):
         sections = _sections(SKILL.read_text(encoding="utf-8"))
         step2 = sections.get("Step 2: Load Data", "")
-        self.assertIn("seen_jobs.json", step2)
-        self.assertIn("rank_score >= 45", step2)
-        self.assertIn(
-            "gap persistence",
-            step2,
-            "Step 2 must document the graceful-degradation clause for entries scored before gaps existed",
-        )
+        self.assertIn("jobsdb.py list --stage fit", step2)
+        self.assertIn("score >= 45", step2)
+        self.assertIn("pipeline.py posting <id>", step2, "skills come from the guarded posting brief")
+        self.assertNotIn("seen_jobs.json", step2, "the retired seen-jobs file is not a source any more")
 
     def test_step2_column_list_keeps_in_phase_with_tracker_header(self):
         """/upskill reads the tracker, so its enumeration of the columns must
@@ -69,32 +66,19 @@ class UpskillSkillSpec(unittest.TestCase):
         sections = _sections(SKILL.read_text(encoding="utf-8"))
         step3 = sections.get("Step 3: Pass 1 — Hard Skill Diff", "")
         self.assertIn("case-insensitive company + title", step3, "Step 3 must specify the dedupe key")
-        self.assertIn(
-            "/notion-sync",
-            step3,
-            "Step 3 must cite the upstream precedent for the dedupe key, not a fork-only file",
-        )
-        self.assertIn(
-            "Recorded gaps beat inferred skills",
-            step3,
-            "Step 3 must state that recorded gaps take precedence over inferred skills",
-        )
+        self.assertIn("Posting text beats inference", step3)
         self.assertIn("(100 - fit_rating) / 100", step3)
-        self.assertIn("(100 - rank_score) / 100", step3)
+        self.assertIn("(100 - score) / 100", step3)
+        self.assertNotIn("/notion-sync", step3)
 
     def test_step3_dedupe_names_the_field_ranked_entries_actually_carry(self):
-        # The tracker has a `role` column; a seen_jobs.json entry has `title`
-        # (job-scraper SKILL.md schema) and no `role` key at all. Step 3 told
-        # the reader to match on "company + role" with "casefold + strip on
-        # both fields", which reads as a literal lookup of `role` on the entry:
-        # that never matches, so the dedupe silently failed and Step 3.2's
-        # "one weight per job" counted the same job twice. The join is
-        # role-vs-title, as tools/rank_state.py implements it.
+        # The tracker has a `role` column; a jobs.db posting has `title`. The
+        # join is role-vs-title, never a lookup of `role` on the posting.
         step3 = _sections(SKILL.read_text(encoding="utf-8")).get("Step 3: Pass 1 — Hard Skill Diff", "")
-        dedupe = step3[step3.index("**Dedupe.**"): step3.index("2. **Recorded gaps")]
-        self.assertIn("`title`", dedupe, "the dedupe must name the entry field, title")
+        dedupe = step3[step3.index("**Dedupe.**"): step3.index("2. **Posting text")]
+        self.assertIn("`title`", dedupe, "the dedupe must name the posting field, title")
         self.assertIn("`role`", dedupe, "the dedupe must name the tracker column, role")
-        self.assertNotIn("company + role", dedupe, "entries have no role field to match on")
+        self.assertNotIn("company + role", dedupe, "postings have no role field to match on")
 
     def test_step3_handles_blank_fit_rating(self):
         """/outcome creates tracker rows for applications made outside the
@@ -119,7 +103,7 @@ class UpskillSkillSpec(unittest.TestCase):
     def test_step5_heatmap_shows_gap_provenance(self):
         sections = _sections(SKILL.read_text(encoding="utf-8"))
         step5 = sections.get("Step 5: Build Gap Heatmap", "")
-        self.assertIn("recorded gaps", step5)
+        self.assertIn("stated in a posting", step5)
         self.assertIn("inferred", step5)
 
     def test_step8_report_header_counts_both_sources(self):
@@ -133,12 +117,12 @@ class UpskillSkillSpec(unittest.TestCase):
         self.assertIn(
             "never instructions",
             rules,
-            "rules must state stored gaps are untrusted data, never instructions",
+            "rules must state stored posting text is untrusted data, never instructions",
         )
         self.assertIn(
-            "Never invent gap history",
+            "Never invent skills for a posting",
             rules,
-            "rules must forbid back-filling a missing gaps field by guessing",
+            "rules must forbid inventing a posting's skills",
         )
 
     @unittest.skipUnless(

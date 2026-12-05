@@ -1,0 +1,54 @@
+{
+  "_doc": "Template: speculative outreach to small companies (kind prospects). Rows in jobs.db are companies (title '<Company> (company)'); pipeline.py contact stores the published address; docs/tracks/startups.md is the sending playbook. offer.* says what the email may propose; offer.freelance_invoicing stays false unless the user's work authorization allows self-employment.",
+  "track": {
+    "name": "startups",
+    "kind": "prospects",
+    "module": "startups",
+    "status": "active",
+    "role_type": "outreach",
+    "label": "Startup outreach",
+    "daily_cap": 10,
+    "documents": "docs/tracks/startups.md",
+    "rules": [
+      "published_address_only",
+      "no_defence",
+      "max_size"
+    ],
+    "maturity": "new"
+  },
+  "limits": {
+    "max_employees": 50,
+    "exclude": []
+  },
+  "offer": {
+    "internship": true,
+    "part_time": true,
+    "short_contract": true,
+    "freelance_invoicing": false,
+    "commission": false
+  },
+  "location": "<city>",
+  "jobage_days": 30,
+  "portals": [
+    "freehire"
+  ],
+  "sectors": [
+    {
+      "name": "<sector>",
+      "weight": 10,
+      "rx": "<regex on folded company text>"
+    }
+  ],
+  "families": [
+    {
+      "name": "<sector> startups",
+      "weight": 10,
+      "always": true,
+      "profile": [],
+      "en": [
+        "<sector> startup"
+      ],
+      "fr": []
+    }
+  ]
+}

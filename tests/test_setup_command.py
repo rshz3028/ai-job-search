@@ -1,28 +1,17 @@
-"""Guards for the /setup command spec.
+"""Guards for the /setup command spec (the spec IS the implementation).
 
-The command is a markdown spec (the spec IS the implementation). These tests pin
-one invariant that broke silently: Step 3 must personalise every contact block
-that `/apply` later compiles into a document. `cv/main_example.tex` was covered;
-the LaTeX blocks embedded in `05-cv-templates.md` and `06-cover-letter-templates.md`
-were not, so a full Path B/C run left `[YOUR_NAME]`, `[YOUR_EMAIL]` and
-`[YOUR_PHONE]` in both, and whether they reached a compiled cover letter depended
-on the drafter noticing. A real user (#420) ran `/setup` and then hand-edited both
-files to close the gap.
+/setup builds the user's single profile in the gitignored user layer: every track, document and form answer reads
+user/profile.json, so the spec must write there (through tools/user_profile.py, which validates on save) and never
+into tracked skill files. Documents fill the name and contact block from the profile on every build, so there is no
+placeholder-replacement step any more.
 """
 import re
 import unittest
 from pathlib import Path
 
-try:
-    from tests._upstream import is_upstream_checkout
-except ImportError:  # `python -m unittest discover -s tests` imports test modules top-level
-    from _upstream import is_upstream_checkout
-
 REPO = Path(__file__).resolve().parent.parent
 COMMAND = REPO / ".claude" / "commands" / "setup.md"
 SKILL_DIR = REPO / ".claude" / "skills" / "job-application-assistant"
-CV_TEMPLATES = SKILL_DIR / "05-cv-templates.md"
-COVER_TEMPLATES = SKILL_DIR / "06-cover-letter-templates.md"
 
 
 def _sections(text: str) -> dict[str, str]:
@@ -45,73 +34,52 @@ def _substeps(step_body: str) -> dict[str, str]:
     return result
 
 
-class SetupStep3ContactBlocks(unittest.TestCase):
+class SetupWritesTheSingleProfile(unittest.TestCase):
     def setUp(self):
-        self.step3 = _sections(COMMAND.read_text(encoding="utf-8"))["Step 3: Generate Profile Files"]
-        self.substeps = _substeps(self.step3)
+        self.text = COMMAND.read_text(encoding="utf-8")
+        self.sections = _sections(self.text)
+        self.step3 = self.sections["Step 3: Generate Profile Files"]
 
-    def _substep_for(self, filename: str) -> str:
-        matches = [body for heading, body in self.substeps.items() if filename in heading]
-        self.assertEqual(len(matches), 1, f"expected exactly one Step 3 substep for {filename}, got {len(matches)}")
-        return matches[0]
+    def test_step0_initialises_the_user_layer_first(self):
+        step0 = self.sections["Step 0: Prepare and Choose Path"]
+        self.assertIn("python tools/bootstrap.py init", step0)
+        self.assertLess(step0.index("bootstrap.py init"), step0.index("git remote get-url origin"))
 
-    def test_cv_templates_substep_fills_the_contact_block(self):
-        body = self._substep_for("05-cv-templates.md")
-        self.assertIn("contact", body.lower())
-        for token in ("[FIRST_NAME]", "[YOUR_EMAIL]", "[YOUR_PHONE]"):
-            self.assertIn(token, body, f"the 05 substep must name {token} as something to replace")
+    def test_step3_targets_only_the_user_layer(self):
+        targets = re.findall(r"^###\s+\d+\.\s+\w+\s+`([^`]+)`", self.step3, re.MULTILINE)
+        self.assertEqual(targets, ["user/profile.json", "user/rules.json", "user/CLAUDE.md", "user/tracks/<name>.json"])
 
-    def test_cover_letter_templates_get_their_own_substep(self):
-        body = self._substep_for("06-cover-letter-templates.md")
-        self.assertIn("signature", body.lower())
-        for token in ("[YOUR_NAME]", "[YOUR_EMAIL]", "[YOUR_PHONE]", "[YOUR_LINKEDIN_URL]"):
-            self.assertIn(token, body, f"the 06 substep must name {token} as something to replace")
+    def test_profile_writes_go_through_user_profile(self):
+        body = _substeps(self.step3)["1. Write `user/profile.json`"]
+        for cmd in ("user_profile.py set", "user_profile.py add", "user_profile.py guide", "user_profile.py validate"):
+            self.assertIn(cmd, body)
 
-    def test_completion_summary_lists_the_cover_letter_templates(self):
-        step4 = _sections(COMMAND.read_text(encoding="utf-8"))["Step 4: Confirm & Next Steps"]
-        summary = step4.split("**Privacy note:**")[0]
-        self.assertIn("06-cover-letter-templates.md", summary)
+    def test_no_step_edits_tracked_skill_files(self):
+        self.assertNotRegex(self.step3, r"\d\d-[a-z-]+\.md")
+        self.assertNotIn("[PLACEHOLDER]", self.text)
+        self.assertNotIn("/scrape", self.text)
+        self.assertNotIn("search-queries.md", self.text)
 
+    def test_tracks_come_from_new_track(self):
+        self.assertIn("/new-track", self.step3)
 
-@unittest.skipIf(
-    not is_upstream_checkout(),
-    "template-placeholder guard targets the pristine upstream template; forks personalize 05-cv-templates.md and 06-cover-letter-templates.md via /setup",
-)
-class TemplatesStillCarryThePlaceholders(unittest.TestCase):
-    """The instructions above target real tokens; if a template renames them,
-    the instruction and this test must move together."""
+    def test_step4_runs_doctor(self):
+        self.assertIn("python tools/bootstrap.py doctor", self.sections["Step 4: Confirm & Next Steps"])
 
-    def test_cv_templates_contact_block_tokens(self):
-        text = CV_TEMPLATES.read_text(encoding="utf-8")
-        for token in ("[FIRST_NAME]", "[LAST_NAME]", "[YOUR_EMAIL]", "[YOUR_PHONE]"):
-            self.assertIn(token, text)
-
-    def test_cover_letter_templates_contact_and_signature_tokens(self):
-        text = COVER_TEMPLATES.read_text(encoding="utf-8")
-        for token in ("[YOUR_NAME]", "[YOUR_EMAIL]", "[YOUR_PHONE]", "[YOUR_LINKEDIN_URL]"):
-            self.assertIn(token, text)
-        self.assertIn("\\signature{[YOUR_NAME]}", text)
+    def test_never_asks_for_or_types_a_password(self):
+        self.assertIn("! python tools/portal_login.py set-default", self.step3)
+        self.assertIn("never ask for it", self.step3)
 
 
 class SetupPathAWritesIntoSectionsTheShippedFilesHave(unittest.TestCase):
-    """Step A7 named 02-behavioral-profile.md sections that do not exist.
-
-    "Strongest Behavioral Traits" and "How [Candidate] Works Best" are not
-    headings in the shipped file ("Strongest Behaviors", "How You Work Best"
-    are), so the "add only to these sections" rule pointed at nothing. The
-    section names are read from the bullet and checked against the file's
-    `##` headings, with the placeholder-free spelling required: a reader
-    cannot match "[Candidate]" against a heading.
-    """
+    """The behavior-guide bullet must name headings the default guide really has (a reader cannot match a
+    heading that does not exist, so the 'add only to these sections' rule would point at nothing)."""
 
     def test_behavioral_profile_bullet_names_real_headings(self):
         text = COMMAND.read_text(encoding="utf-8")
-        bullet = next(
-            line for line in text.splitlines()
-            if line.startswith("- **`02-behavioral-profile.md`:**")
-        )
+        bullet = next(line for line in text.splitlines() if line.startswith("- **`guides.behavior`:**"))
         quoted = re.findall(r'"([^"]+)"', bullet)
-        self.assertTrue(quoted, "the 02-behavioral-profile bullet must name its target sections")
+        self.assertTrue(quoted, "the guides.behavior bullet must name its target sections")
         headings = {
             line[3:].strip()
             for line in (SKILL_DIR / "02-behavioral-profile.md").read_text(encoding="utf-8").splitlines()
@@ -130,8 +98,7 @@ class SetupPathAProjectsIngestion(unittest.TestCase):
         self.sections = _sections(self.text)
 
     def test_step0_scan_includes_projects(self):
-        step0 = self.sections["Step 0: Welcome & Choose Path"]
-        self.assertIn("projects/", step0)
+        self.assertIn("projects/", self.sections["Step 0: Prepare and Choose Path"])
 
     def test_step_a1_inventory_includes_projects(self):
         self.assertIn("**projects/**:", self.text)
@@ -143,6 +110,7 @@ class SetupPathAProjectsIngestion(unittest.TestCase):
     def test_step_a5_and_a6_map_to_independent_projects(self):
         self.assertIn("## Independent Projects", self.text)
         self.assertIn("New independent project:", self.text)
+        self.assertIn("`notes.projects`", self.text)
 
 
 if __name__ == "__main__":

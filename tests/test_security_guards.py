@@ -371,8 +371,7 @@ class SkillGrantGuardTests(GuardRepoFixture):
     def test_allowlisted_shipped_entries_pass(self):
         self.write_skill(
             self.core_skill,
-            "Read, Write, Edit, Glob, Grep, Bash(bun --version), Bash(python tools/job_key.py:*), "
-            "Bash(python3 tools/job_key.py:*), WebFetch, WebSearch, Agent, AskUserQuestion",
+            "Read, Write, Edit, Glob, Grep, Bash(bun --version), WebFetch, WebSearch, Agent, AskUserQuestion",
         )
         result = run_guards(self.root)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -412,7 +411,7 @@ class SkillGrantGuardTests(GuardRepoFixture):
     def test_inline_code_and_exclamation_marks_pass(self):
         self.core_skill.write_text(
             self.core_skill.read_text(encoding="utf-8")
-            + "Run `python3 tools/job_key.py` first! Then `!important` is CSS, not a command.\n",
+            + "Run `python3 tools/verify_pdf.py` first! Then `!important` is CSS, not a command.\n",
             encoding="utf-8",
         )
         result = run_guards(self.root)

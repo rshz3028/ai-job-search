@@ -1,120 +1,113 @@
+<h1 align="center">AI Job Search: an autonomous job-application agent</h1>
+
 <p align="center">
-  <img src="assets/readme/hero.svg" alt="AI Job Search. Pip the courier bird carries an application along a flight path to its destination. The job search that runs on your machine." width="100%">
+  <b>An agentic pipeline that finds jobs, ranks them, writes a tailored CV and cover letter for each,<br>
+  submits the application through the employer's portal, reads the replies and follows up.</b>
 </p>
 
 <p align="center">
-  <a href="https://github.com/ai-job-search-dev/ai-job-search/actions/workflows/ci.yml"><img src="https://github.com/ai-job-search-dev/ai-job-search/actions/workflows/ci.yml/badge.svg" alt="CI" height="20"></a>
-  &nbsp;
-  <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/built_on-Claude_Code-2A9D8F?style=flat" alt="Built on Claude Code" height="20"></a>
-  &nbsp;
+  <img src="https://img.shields.io/badge/built_on-Claude_Code-D97757?style=flat" alt="Built on Claude Code" height="20">
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white" alt="Python" height="20">
+  <img src="https://img.shields.io/badge/Node.js-DOCX_build-339933?style=flat&logo=nodedotjs&logoColor=white" alt="Node.js" height="20">
+  <img src="https://img.shields.io/badge/SQLite-jobs.db-003B57?style=flat&logo=sqlite&logoColor=white" alt="SQLite" height="20">
+  <img src="https://img.shields.io/badge/tests-900%2B-2A9D8F?style=flat" alt="900+ tests" height="20">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2A9D8F?style=flat" alt="MIT license" height="20"></a>
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/43622?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-43622" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/43622/daily" alt="MadsLorentzen%2Fai-job-search | Trendshift" width="250" height="55"/></a>
-</p>
-
-<p align="center">
-  An AI-powered job application framework built on <a href="https://claude.com/claude-code">Claude Code</a>.<br>
-  Fork it, fill in your profile, and let Claude evaluate job postings, tailor your CV,<br>
-  write cover letters, and prepare you for interviews.
-</p>
-
-<p align="center">
-  <a href="#quick-start"><b>Quick start</b></a>
-  &nbsp;&nbsp;&nbsp;
-  <a href="#commands"><b>Commands</b></a>
-  &nbsp;&nbsp;&nbsp;
-  <a href="#how-apply-works"><b>How /apply works</b></a>
-  &nbsp;&nbsp;&nbsp;
-  <a href="#customization"><b>Customization</b></a>
-  &nbsp;&nbsp;&nbsp;
-  <a href="SETUP.md"><b>Setup guide</b></a>
+  <a href="#results"><b>Results</b></a> ·
+  <a href="#how-it-works"><b>How it works</b></a> ·
+  <a href="#engineering-highlights"><b>Engineering highlights</b></a> ·
+  <a href="#tech-stack"><b>Tech stack</b></a> ·
+  <a href="#quick-start"><b>Run it yourself</b></a>
 </p>
 
 > [!NOTE]
-> This is an independent open-source project and is not affiliated with, endorsed by, sponsored by, or maintained by Anthropic. Anthropic and Claude Code are referenced only to describe the toolchain this workflow uses.
->
-> This project has **no affiliated cryptocurrency, token, or paid sponsorship program**. Anything claiming otherwise is unauthorized and should be treated as a scam. The only ways to support the project are the Ko-fi link below and contributing on GitHub.
+> Built by [Rishikesh Sudheer](https://github.com/rshz3028) on top of the open-source [ai-job-search](https://github.com/ai-job-search-dev/ai-job-search) framework by Mads Lorentzen (MIT). The framework gave me the profile, CV and cover-letter workflow. I turned it into an end-to-end autonomous pipeline: discovery across dozens of boards, a ranking database, portal submission, inbox handling, recruiter outreach, guardrails and a self-improving cost loop. I ran it for my own search in France, and it got me an internship offer. Personal data (profile, CVs, letters, trackers, database) lives in a gitignored user layer and is never published.
 
-> [!NOTE]
-> **This is my fork of [MadsLorentzen/ai-job-search](https://github.com/MadsLorentzen/ai-job-search).** The framework below is theirs. I adapted it to the French internship market for my own search (MSc Automotive Embedded Systems) and added the pieces listed here. My filled-in profile, CVs, cover letters and trackers are personal and stay out of the repo: contact details go in a gitignored `profile.local.json` (`phone`, `email`, `location`, `workday_account`).
->
-> | What I added | Where |
-> |---|---|
-> | **JobTeaser portal** (school login only), run in the logged-in browser through Claude in Chrome instead of a CLI. `/scrape` learns a `runner: chrome` portal type | [`.agents/skills/jobteaser-search/`](.agents/skills/jobteaser-search/), [`job-scraper/SKILL.md`](.claude/skills/job-scraper/SKILL.md) |
-> | **`/autopilot`**: a continuous loop that picks the next best-fit job, applies and submits it, with stop conditions (`N`, `until HH:MM`, `focus`, `draft`) | [`.claude/commands/autopilot.md`](.claude/commands/autopilot.md), [`tools/pipeline.py`](tools/pipeline.py) |
-> | **`/submit`**: fills the employer's form or email from a screening-answers bank. Never handles passwords or CAPTCHAs, and queues anything it can't answer instead of guessing | [`.claude/commands/submit.md`](.claude/commands/submit.md), [`10-screening-answers.md`](.claude/skills/job-application-assistant/10-screening-answers.md) (template) |
-> | **`/outreach`**: finds a published recruiter address and sends a short follow-up with the submitted CV, with a daily cap and a CSV log | [`.claude/commands/outreach.md`](.claude/commands/outreach.md), [`tools/outreach.py`](tools/outreach.py) |
-> | **Project modules**: each project split into per-aspect blocks, and 4 are picked per posting so the CV stays on one page | [`11-project-modules.md`](.claude/skills/job-application-assistant/11-project-modules.md), [`project_modules.json`](.claude/skills/job-application-assistant/project_modules.json) |
-> | **DOCX templates** (Node + `docx`, PDF through Word) for a one-page sidebar CV and a plain cover letter | [`templates/cv/rishi-sidebar/`](templates/cv/rishi-sidebar/), [`templates/cover_letters/rishi-plain/`](templates/cover_letters/rishi-plain/) |
-> | **Bulk pipeline for Workday sites**: fetch about 900 postings from the Workday API, filter out clearance and nationality clauses, build the CV and letter, check the PDFs automatically (one page, text layer, nothing clipped), then fill the form | [`tools/bulk/`](tools/bulk/__init__.py), [`tools/autodoc.py`](tools/autodoc.py), [`form helper`](tools/bulk/thales/form.js), [`playbook`](tools/bulk/thales/PLAYBOOK.md) |
-> | Tracker split by job type, a public results export, plus tests for the new tools | [`tools/split_tracker.py`](tools/split_tracker.py), [`tests/test_pipeline.py`](tests/test_pipeline.py), [`tests/test_outreach.py`](tests/test_outreach.py) |
+## Results
 
+What it did in my own search (September to December 2026):
 
-## My results so far (updated 2026-11-14)
+| | |
+|---|---:|
+| Postings collected and ranked | **25,000+** |
+| Job sources (boards, employer ATS sites, APIs) | **56** |
+| Search queries, generated from the profile | **450+** |
+| Applications submitted, each with its own CV and letter | **1,000+** |
+| Interviews | **4** |
+| Offers | **1** (accepted) |
 
-What this fork has done in my own search in France, from 10 Sept to 12 Nov 2026. Each type of job is tracked and published separately. The CSVs keep only date, company, sector, role, channel, status and deadline. Recruiter contacts, notes and document paths are left out.
+Every application had a CV written for that posting (projects picked and reworded to match it) and a one-page cover letter in the posting's language, checked automatically before sending.
 
-<!-- results:start -->
-| Track | Sent | Interviews | Rejections | Withdrawn | Drafted, not sent | Period | Data |
-|---|---:|---:|---:|---:|---:|---|---|
-| Internships (main goal) | 331 | 1 | 51 | 2 | 48 | 2026-09-10 → 2026-11-13 | [`internships.csv`](results/internships.csv) |
-| Student jobs (part-time, max 20 h/week) | 55 | 1 | 9 | – | 11 | 2026-10-15 → 2026-11-14 | [`student_jobs.csv`](results/student_jobs.csv) |
-| Other part-time jobs | 32 | – | 2 | – | 13 | 2026-10-15 → 2026-11-14 | [`part_time_jobs.csv`](results/part_time_jobs.csv) |
-| Seasonal jobs | 3 | – | 1 | – | 3 | 2026-10-19 → 2026-10-29 | [`seasonal_jobs.csv`](results/seasonal_jobs.csv) |
-| Full-time jobs (track closed) | 197 | – | 2 | – | 9 | 2026-10-28 → 2026-11-09 | [`full_time_jobs.csv`](results/full_time_jobs.csv) |
-
-**Where the applications went** (sent only, top channels):
-
-- Internships (main goal): hellowork 108, online 63, workday 51, linkedin 31
-- Student jobs (part-time, max 20 h/week): hellowork 21, indeed 18, linkedin 7, company site 3
-- Other part-time jobs: company site 15, linkedin 7, indeed 3, linkedin easy apply (workable) 2
-- Seasonal jobs: hellowork 2, online 1
-- Full-time jobs (track closed): hellowork 180, linkedin 14, recruitcrm 1, ashby 1
-<!-- results:end -->
-
-- **Sent** counts applications actually submitted (applied, interview, rejected and withdrawn). Drafted applications are ready but still need something from me, such as an account login, a CAPTCHA or an answer the bot doesn't have.
-- **Internships are the main goal.** The 2 interviews so far are with Valeo and Entroview, and another company rejected me after 2 interview rounds. The other tracks were side searches for student income.
-- Refresh with `python tools/publish_results.py`.
-- **The full-time track is closed.** Those applications came from one bulk run in late October and early November, before I confirmed that my student permit only covers internships and part-time work.
-
-## Documentation and diagrams
-
-| Document | What it covers |
-|---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System context, layered components, data model (ER and state diagrams), document build pipeline, trust boundaries, CI/CD, tool reference |
-| [docs/WORKFLOWS.md](docs/WORKFLOWS.md) | End-to-end pipeline, `/autopilot` loop, `/scrape`, `/rank`, `/apply` and `/submit` flows, inbox sync and follow-up, reporting, daily routine |
+## How it works
 
 ```mermaid
 flowchart LR
-    scrape["/scrape"] --> rank["/rank"] --> pick["pipeline.py next"] --> apply["/apply<br/>draft, review, build, verify"] --> submit["/submit"] --> record["tracker CSV"]
-    record --> sync["/gmail-sync"] --> outreach["/outreach"] --> outcome["/outcome, /interview"]
-    record -->|"/autopilot loop"| pick
+    subgraph find["I · Find"]
+        P[Profile] --> K[Keyword generator] --> B["56 sources<br/>job boards · Workday · SuccessFactors<br/>SmartRecruiters · public ATS APIs"]
+    end
+    B --> G{{"Prompt-injection guard"}} --> DB[(SQLite<br/>jobs.db)]
+    subgraph rank["II · Rank"]
+        DB --> T["Track rules<br/>deal-breakers · hours · language"] --> S["Scoring tuned by<br/>what got interviews"]
+    end
+    subgraph apply["III · Apply (Claude Code agent)"]
+        S --> D["Draft tailored CV + letter"] --> V["Checks: 1 page, facts,<br/>banned phrases, PDF layout"] --> SUB["Submit: scripted portal<br/>or browser form-fill"]
+    end
+    SUB --> IN["IMAP inbox triage<br/>verify codes · replies"] --> OUT["Recruiter follow-up<br/>(capped, published addresses only)"]
+    OUT --> L["Learn loop<br/>compiles repeated decisions into rules"] -.-> T
 ```
 
-## Does it actually work?
+1. **Find.** `pipeline.py find` turns the profile into search queries and runs them across every source for the market. Results are deduplicated into `data/jobs.db`.
+2. **Rank.** Each *track* (internship, part-time, remote dev, startups…) is a config plus a `decide()` function that applies hard deal-breakers in code, then scores the fit. Postings like the ones that led to interviews are ranked higher.
+3. **Apply.** The Claude Code agent takes the best fit, drafts the documents from the profile only (no invented facts), runs the checks, and submits. It uses a scripted HTTP/ATS submitter first, and browser automation in a dedicated Chrome as a fallback.
+4. **Follow up.** The agent reads both inboxes over IMAP (read-only), pulls verification codes and links, flags interview invitations, and sends capped follow-ups to published recruiter addresses.
+5. **Learn.** After each batch it measures tokens per application, mines repeated skip reasons into title rules (each one back-tested on past decisions before it's used), and reverts any rule that makes runs more expensive.
 
-I'm a geophysicist by training. When my position was cut in late 2025, I built this framework to run my own job search - the same `/scrape`, `/apply`, and `/interview` workflow in this repo, used weekly, on my own career. I was upfront about it with every employer I spoke to, and instead of counting against me, it usually sparked a genuine technical conversation.
+## Engineering highlights
 
-<p align="center">
-  <img src="assets/readme/letters.svg" alt="69 envelopes for 69 tailored applications. 20 of them light up as first interviews, and one is sealed as the signed contract." width="100%">
-</p>
+**Agent design**
+- The pipeline is a set of Claude Code skills, slash commands (`/apply`, `/submit`, `/autopilot`, `/outreach`, `/gmail-sync`, `/new-track`, `/add-portal`) and hooks around a deterministic Python core. The model does the judgment work (fit, writing). Code does everything that must be exact (rules, records, dedup, submission state).
+- `/autopilot` keeps applying on its own, with stop conditions (count, time, focus). Anything it can't do safely (a CAPTCHA, an unknown screening question, a missing credential) goes to a queue for a human instead of being guessed.
+- Each job situation is its own **track** with its own config, rules and tests, so a new kind of search is a new track, not a rewrite.
 
-Sixty-nine tailored applications, twenty first interviews, and one signed contract later, I started as an AI engineer in June 2026. People kept asking whether this actually works. It got me hired. Now it's yours.
+**Safety & guardrails**
+- **Prompt-injection defence:** posting text and emails are untrusted input. Every posting goes through `posting_guard` (it detects hidden instructions, including CSS-invisible text) before the model reads it.
+- **Credentials never touch the model:** logins go through `portal_login.py` using the OS keyring. Emailed codes are read over IMAP. The agent never sees, types or asks for a password.
+- **Hard rules in code:** excluded employers, deal-breakers and never-claim facts are enforced by the pipeline, not left to the prompt. CI checks the Claude Code permission settings, so a change can't quietly widen what the agent may run.
+- **Privacy by construction:** an engine/user split keeps every personal file in a gitignored layer. `release_check.py` scans what would be published for names, emails and phone numbers before any push.
 
-*The longer version, including the full application funnel, is on [LinkedIn](https://www.linkedin.com/in/mads-lorentzen/).*
+**Cost & performance**
+- Token telemetry per track (`token_report.py`). A **self-improving loop** (`learn.py`) turns repeated model decisions into config rules, so a track gets cheaper as it matures. It never relaxes a hard rule.
+- Mature tracks load a one-screen recipe instead of the full playbook, and portal quirks are looked up per ATS (`tools/ats quirks <url>`) instead of being kept in context.
 
-<p align="center">
-  <i>Did this save you a Sunday of cover-letter writing? Consider a coffee.<br>
-  Did it land you the job? Maybe two.</i> ☕
-</p>
+**Integrations**
+- Bulk API sources for Workday, SmartRecruiters and other public ATS APIs, plus SuccessFactors, Talentsoft, iCIMS, Avature and Eightfold career sites. A company roster built from trade-show exhibitor and partner lists, resolved to their careers pages.
+- Document build: Node + `docx` templates → PDF, then automatic checks (one page, text layer, nothing clipped).
+- Gmail through MCP for outreach. A knowledge graph of the codebase (graphify), rebuilt by a post-commit hook, so the agent queries the graph instead of reading files.
 
-<p align="center">
-  <a href="https://ko-fi.com/madslorentzen">
-    <img src="https://storage.ko-fi.com/cdn/kofi3.png?v=6" alt="Buy me a coffee at ko-fi.com" height="40">
-  </a>
-</p>
+## Tech stack
+
+`Claude Code` (skills · slash commands · hooks · MCP) · `Python` · `SQLite` · `Node.js` · `JavaScript` (browser form-fill) · `Playwright` · `Chrome DevTools Protocol` · `IMAP` · `keyring` · `docx` / PDF tooling · `unittest` + GitHub Actions CI
+
+## Repository map (my additions)
+
+| Area | Where |
+|---|---|
+| Pipeline (find · rank · next · learn) | [`tools/pipeline.py`](tools/pipeline.py), [`tools/jobsdb.py`](tools/jobsdb.py), [`tools/rank_jobs.py`](tools/rank_jobs.py), [`tools/learn.py`](tools/learn.py) |
+| Tracks (rules per job situation) | [`tools/tracks/`](tools/tracks/), [`config/track_templates/`](config/track_templates/) |
+| Sources | [`tools/search_all.py`](tools/search_all.py), [`tools/bulk/`](tools/bulk/), [`tools/portals/`](tools/portals/), [`tools/companies.py`](tools/companies.py), [`config/portals.json`](config/portals.json) |
+| Submission | [`tools/submit.py`](tools/submit.py), [`tools/ats/`](tools/ats/), [`tools/ff_inject.py`](tools/ff_inject.py), [`tools/portal_login.py`](tools/portal_login.py) |
+| Inbox & outreach | [`tools/inbox_triage.py`](tools/inbox_triage.py), [`tools/inbox.py`](tools/inbox.py), [`tools/outreach.py`](tools/outreach.py) |
+| Documents | [`tools/docbuild.py`](tools/docbuild.py), [`tools/doc_rules.py`](tools/doc_rules.py), [`templates/`](templates/) |
+| Guardrails | [`tools/posting_guard.py`](tools/posting_guard.py), [`tools/security_guards.py`](tools/security_guards.py), [`tools/release_check.py`](tools/release_check.py) |
+| Agent playbooks | [`docs/PIPELINE.md`](docs/PIPELINE.md), [`docs/apply_playbook.md`](docs/apply_playbook.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`.claude/commands/`](.claude/commands/) |
+
+---
+
+# Upstream framework documentation
+
+Everything below comes from the original framework's README. It covers setup, commands and customization.
 
 ## What this is
 
@@ -138,7 +131,8 @@ The framework encodes career guidance best practices, including structured evalu
 |---|---|
 | **[Claude Code](https://claude.com/claude-code)** | The CLI. No free tier: a Claude Pro/Max/Team subscription or Anthropic API credits (pay-per-token, usually cheaper for occasional use). |
 | **Python 3.10+** | For the tools in `tools/`. |
-| **[Bun](https://bun.sh)** | Runs the job search CLI tools. |
+| **[Bun](https://bun.sh)** | Runs the bundled LinkedIn / freehire search CLIs. |
+| **Node.js** | Builds the DOCX CV and letter templates (`templates/`); PDF export uses Word on Windows. |
 | **LaTeX** | A distribution with `lualatex` and `xelatex`: [TeX Live](https://tug.org/texlive/), [MacTeX](https://tug.org/mactex/), [TinyTeX](https://yihui.org/tinytex/), or [MiKTeX](https://miktex.org/). |
 | **pypdf** *(optional)* | `pip install pypdf` for `/apply`'s ATS parseability check. |
 
@@ -177,38 +171,41 @@ cd ai-job-search
 > Fork only to contribute. Updates work the same way from a private copy; see
 > [SETUP.md section 8](SETUP.md#8-pulling-upstream-updates-into-your-fork).
 
-### 2. Install job search tools
+### 2. Install the tools
 
 ```bash
-python3 tools/install_portal_clis.py   # Windows: python tools\install_portal_clis.py
+pip install -r requirements.txt            # Python tools (Playwright, keyring, pypdf ...)
+python tools/install_portal_clis.py        # bundled LinkedIn / freehire search CLIs (Bun)
+cd templates && npm install && cd ..       # DOCX CV and letter templates (Node)
+python tools/bootstrap.py init             # creates your private user/ layer from user.example/
 ```
 
 <details>
-<summary>What the installer does</summary>
+<summary>What the installers do</summary>
 
-It runs `bun install` in every portal CLI under `.agents/skills/*/cli/` - discovered, not listed, so a portal you add with `/add-portal` or copy from another fork is included on a fresh clone. Every install runs with `--ignore-scripts`, and a CLI whose `package.json` declares an install-time lifecycle script, `trustedDependencies` or `workspaces`, or that has a `bunfig.toml` or `.npmrc` beside it, is skipped and reported rather than run. `--dry-run` shows what it would install.
-
-For `linkedin-search` and `freehire-search` the install is optional: both have zero runtime dependencies and run with plain `bun`; `bun install` only pulls TypeScript dev types.
+`install_portal_clis.py` runs `bun install --ignore-scripts` in every CLI under `.agents/skills/*/cli/`, and skips and reports any CLI that declares install-time scripts. `bootstrap.py init` copies `user.example/` to the gitignored `user/` folder (your one profile, your rules, your tracks) and turns on the `post-commit` hook that rebuilds the code graph.
 
 </details>
 
-### 3. Set up your profile
+### 3. Set up your profile and your first track
 
 ```bash
 claude
 # Then inside Claude Code:
-/setup
+/setup          # fills user/profile.json: the one profile every track uses
+/new-track      # one track per job situation (internship, part-time, remote ...)
 ```
 
-`/setup` offers three paths: read your `documents/` folder if you have one populated (CV PDF, LinkedIn export, diplomas, reference letters, past applications), import a single CV pasted in chat, or walk through an interview. It auto-detects what you have and asks. Documents-folder mode is idempotent and safe to re-run as you add more material; see `documents/README.md` for the layout.
+`/setup` reads your `documents/` folder (CV PDF, LinkedIn export, diplomas, past applications), a CV pasted in chat, or an interview. Everything it learns goes into **one profile per user** (`user/profile.json`); every track and every tailored document reads from it. Then `python tools/bootstrap.py doctor` lists what is still missing (IMAP app passwords for reading verification codes, portal passwords in the OS keyring, the job Chrome).
 
-### 4. Search for jobs
+### 4. Find and rank jobs
 
 ```bash
-/scrape
+python tools/pipeline.py refill --track <track>    # every portal of the track's market -> data/jobs.db -> fit score
+python tools/pipeline.py next --track <track>      # the best fit not yet handled
 ```
 
-This searches multiple job portals for positions matching your profile, deduplicates results, and presents them sorted by fit. Pick a match to run `/apply` on it directly — or, when a scrape returns more jobs than you want to eyeball, run `/rank` to batch-score them all against the fit framework and get a ranked shortlist first.
+Portals are plugins (`python tools/search_all.py --list`; add one with `/add-portal`), and each country is a market pack (`python tools/market.py list`).
 
 ### 5. Apply to a job
 

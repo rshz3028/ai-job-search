@@ -76,8 +76,6 @@ ALLOWED_PERMISSIONS = {
     "Bash(bun run .agents/skills/freehire-search/cli/src/cli.ts:*)",
     "Bash(python salary_lookup.py:*)",
     "Bash(python3 salary_lookup.py:*)",
-    "Bash(python tools/job_key.py:*)",
-    "Bash(python3 tools/job_key.py:*)",
     "Bash(python tools/verify_pdf.py:*)",
     "Bash(python3 tools/verify_pdf.py:*)",
     "Bash(python tools/verify_layout.py:*)",
@@ -163,7 +161,6 @@ REQUIRED_IGNORE_RULES = [
     # a repo-rooted rule silently fails to match it.
     "**/job_scraper/seen_jobs.json",
     "**/job_scraper/seen_jobs.json.bak-*",
-    "**/job_scraper/notion_sync.json",
     "**/job_scraper/*.md",
     "*_BehavioralReport.pdf",
     "linkedin_Profile.pdf",
@@ -290,8 +287,6 @@ ALLOWED_SKILL_TOOLS = {
     "AskUserQuestion",
     "Agent",
     "Bash(bun --version)",
-    "Bash(python tools/job_key.py:*)",
-    "Bash(python3 tools/job_key.py:*)",
 }
 
 # The tools a shipped .claude/agents/*.md may list. These agents read untrusted

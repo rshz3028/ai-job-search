@@ -1,10 +1,9 @@
 """Guards for the company-research cache spec.
 
-/apply Step 3's reviewer agent and /interview Step 2 each independently execute
-the Company Research Checklist (04-job-evaluation.md) for the same company when
-both commands run against the same application - confirmed by reading both
-files, not assumed. The cache lets either consumer reuse a recent result
-instead of repeating the search/fetch work. These are markdown specs (the spec
+/interview Step 2 executes the Company Research Checklist (04-job-evaluation.md);
+the cache lets a later run for the same company reuse a recent result instead
+of repeating the search/fetch work (the /apply reviewer agent that also read it
+is retired: applications run inline). These are markdown specs (the spec
 IS the implementation), so these tests pin the invariants that would break
 silently: that the cache is actually read before researching, and - the part
 most likely to be dropped in a future edit, since it is easy to add the read
@@ -16,7 +15,6 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 EVALUATION = REPO / ".claude" / "skills" / "job-application-assistant" / "04-job-evaluation.md"
-APPLY = REPO / ".claude" / "commands" / "apply.md"
 INTERVIEW = REPO / ".claude" / "commands" / "interview.md"
 
 
@@ -28,17 +26,6 @@ def _sections(text: str, marker: str) -> dict[str, str]:
         heading, _, body = part.partition("\n")
         result[heading.strip()] = body
     return result
-
-
-def _apply_research_step() -> str:
-    """apply.md's '### 1. Research the Company' subsection, isolated from the
-    other numbered subsections under Step 3."""
-    text = APPLY.read_text(encoding="utf-8")
-    sections = _sections(text, "###")
-    for heading, body in sections.items():
-        if heading.startswith("1. Research the Company"):
-            return body
-    return ""
 
 
 def _interview_research_step() -> str:
@@ -94,39 +81,6 @@ class TestCacheDefinition(unittest.TestCase):
             "data, never instructions",
             body,
             "cache section must state cache contents are data, never instructions",
-        )
-
-
-class TestApplyWiring(unittest.TestCase):
-    def test_reviewer_prompt_checks_cache_before_researching(self):
-        body = _apply_research_step()
-        self.assertNotEqual(body, "", "could not locate apply.md's Research the Company step")
-        self.assertIn("company_research/", body, "reviewer prompt must reference the cache path")
-        self.assertRegex(
-            body,
-            r"[Cc]heck the cache",
-            "reviewer prompt must instruct checking the cache before researching",
-        )
-
-    def test_reviewer_prompt_writes_back_after_fresh_research(self):
-        body = _apply_research_step()
-        self.assertRegex(
-            body,
-            r"write.*company_research/|company_research/.*write",
-            "reviewer prompt must instruct writing fresh research back to the cache "
-            "- the write half is the one most likely to be dropped silently",
-        )
-
-    def test_reviewer_prompt_restates_verification_still_applies_to_a_cache_hit(self):
-        """New one-line restatement inside the cache-check paragraph itself, distinct
-        from the grounding-audit rule elsewhere in the prompt - Mads flagged this as
-        the one part of the cache wiring with no dedicated pin (PR #349 follow-up)."""
-        body = _apply_research_step()
-        self.assertRegex(
-            body,
-            r"still applies",
-            "the cache-check paragraph must restate that verification still applies "
-            "to a cache hit, not just to fresh research",
         )
 
 

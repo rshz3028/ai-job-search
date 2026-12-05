@@ -8,14 +8,14 @@ Follow these steps **exactly in order**. Do not skip steps.
 
 ---
 
-## Step 0: Read Existing Profile Files
+## Step 0: Read the Existing Profile
 
-Read these two files in parallel before doing anything else. You must know what is already there so you do not propose duplicates.
+Everything goes into the user's single profile (`user/profile.json`). Read it once before doing anything else, so you do not propose duplicates:
 
-- `.claude/skills/job-application-assistant/01-candidate-profile.md`
-- `.claude/skills/job-application-assistant/02-behavioral-profile.md`
+- `python tools/user_profile.py show` (facts: education, experience, projects, skills, never-claim list)
+- `python tools/user_profile.py show behavior` (the behavior guide; if the user has none yet it names the engine default `02-behavioral-profile.md`)
 
-Hold this content in context throughout the command. Do not re-read these files later.
+Hold this content in context throughout the command. Do not re-read it later.
 
 ---
 
@@ -51,7 +51,7 @@ Read all files in `documents/references/`. Extract:
 - Any specific projects, tools, or methods named
 
 ### 1e. GitHub Profile
-Look up the GitHub username from `01-candidate-profile.md`. If a GitHub URL or username is present:
+Look up the GitHub username in the profile (`python tools/user_profile.py show contact`). If a GitHub URL or username is present:
 
 1. Use WebFetch or WebSearch to retrieve the public profile and pinned repositories
 2. For each repository found:
@@ -63,7 +63,7 @@ Look up the GitHub username from `01-candidate-profile.md`. If a GitHub URL or u
 If no GitHub username or URL is found in the profile, skip this source and note it was skipped.
 
 ### 1f. Other URLs in Profile
-Check `01-candidate-profile.md` for any other URLs (portfolio site, personal website, Kaggle, Google Scholar, ResearchGate, publication links). For each:
+Check the profile (`show contact`, `show documents`) for any other URLs (portfolio site, personal website, Kaggle, Google Scholar, ResearchGate, publication links). For each:
 - Fetch the page
 - Extract any tools, methods, datasets, awards, or skills mentioned
 
@@ -123,7 +123,7 @@ For each project, record:
 - One-line summary: problem tackled, tech stack used, and verifiable outcome/impact
 - Source (e.g. "GitHub — repo-name")
 
-Remove anything already present in `01-candidate-profile.md` or `02-behavioral-profile.md`.
+Remove anything already present in the profile or the behavior guide (Step 0).
 
 ---
 
@@ -180,18 +180,17 @@ Wait for the user's response before writing anything.
 
 ## Step 5: Write Confirmed Additions
 
-Apply only the confirmed items. Use the Edit tool to add to the relevant sections of each file — do not rewrite entire files.
+Apply only the confirmed items, one line per command, into the single profile. Never edit the skill files.
 
-### Additions to `01-candidate-profile.md`
-- Independent projects → append to the `## Independent Projects` section formatted as `- **[Project Name]**: [Description with stack and outcome] *(GitHub — repo-name)*`
-- Technical skills (primary and secondary) → append to the Technical Skills section
-- Domain knowledge → append to the Domain Knowledge or Technical Skills section (match the existing structure)
-- Methods and practices → append appropriately
+### Additions to the profile (`user/profile.json`)
+- Independent projects → `python tools/user_profile.py add notes.projects "- **[Project Name]**: [Description with stack and outcome] *(GitHub — repo-name)*"` (the profile's `## Independent Projects` notes; a project worth a CV entry also gets a parent and modules: `show modules` for the shape)
+- Technical skills (primary and secondary), domain knowledge, methods and practices → `python tools/user_profile.py add notes.skills "- ..."`
+- A skill the user rules out → `add never_claim "<skill>"` and the matching `unclaimed` rule in `user/rules.json`
 
 For each addition, add a brief source annotation in a comment or parenthetical: *(Coursera — Deep Learning Specialisation)*, *(GitHub — project-name)*, etc. This makes future `/expand` runs idempotent.
 
-### Additions to `02-behavioral-profile.md`
-- Soft/behavioral signals → append to the "Strongest Behaviors" or "How You Work Best" section (the shipped file's `##` headings - match existing structure)
+### Additions to the behavior guide (`guides.behavior`)
+- Soft/behavioral signals → `python tools/user_profile.py add guides.behavior '- [signal] (fits: <section>)'`, where the section is "Strongest Behaviors" or "How You Work Best" (the `##` headings of the engine default `02-behavioral-profile.md`; when the user has no guide yet, run `python tools/user_profile.py guide behavior` first to start from that default)
 - Always label inferred behavioral additions: *[Inferred from reference letter — Name / review before relying on this]*
 
 ---
@@ -203,10 +202,10 @@ After writing, present:
 ```
 ## /expand Complete
 
-### Added to 01-candidate-profile.md
+### Added to the profile
 [List each competency and independent project added, with source]
 
-### Added to 02-behavioral-profile.md
+### Added to the behavior guide
 [List each behavioral signal added, with source]
 
 ### Sources processed

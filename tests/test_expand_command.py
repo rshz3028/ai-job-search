@@ -49,7 +49,7 @@ class ExpandCommandTests(unittest.TestCase):
         # in a duplicate near-identical section or was dropped. Derived from
         # the shipped file so a renamed heading fails here until /expand follows.
         text = EXPAND_COMMAND_FILE.read_text(encoding="utf-8")
-        start = text.index("### Additions to `02-behavioral-profile.md`")
+        start = text.index("### Additions to the behavior guide (`guides.behavior`)")
         section = text[start: text.index("---", start)]
         quoted = re.findall(r'"([^"]+)"', section)
         self.assertTrue(quoted, "the 02-behavioral-profile step must name its target sections")

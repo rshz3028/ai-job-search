@@ -54,24 +54,6 @@ class ToolsWriteUtf8(unittest.TestCase):
             self.assertIn(needle, text)
         return text
 
-    def write_state(self, seen):
-        state = self.tmp / "seen_jobs.json"
-        state.write_text(json.dumps({"version": 1, "seen": seen}, ensure_ascii=False), encoding="utf-8")
-        return state
-
-    @staticmethod
-    def entry(company, title):
-        return {
-            "title": title, "company": company, "url": "https://example.com/jobs/123456",
-            "portal": "example", "status": "new", "first_seen": "2026-09-20",
-        }
-
-    def test_job_key_audit_reports_non_latin_entries(self):
-        state = self.write_state({f"{CYRILLIC}_Инженер": self.entry(CYRILLIC, "Инженер")})
-        proc = run_legacy_stdout([TOOLS / "job_key.py", "--audit", state])
-        self.assertNotIn(b"UnicodeEncodeError", proc.stderr)
-        self.assertIn(CYRILLIC, proc.stdout.decode("utf-8"))
-
     def test_salary_lookup_prints_a_company_outside_cp1252(self):
         shutil.copy(REPO / "salary_lookup.py", self.tmp / "salary_lookup.py")
         (self.tmp / "salary_data.json").write_text(json.dumps({

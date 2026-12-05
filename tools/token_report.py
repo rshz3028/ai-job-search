@@ -34,6 +34,8 @@ PROJ = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(R
 SENT = {"applied", "interview", "offer", "hired", "rejected", "no_response", "no response", "offer_declined"}
 IMAGE_CHARS = 1300  # weight of a screenshot when one turn's growth is split between several tool results
 DROP = 0.6  # a turn whose context falls below 60% of the previous one is a compaction
+TRACK_ARG = re.compile(r"--track[ =]+([a-z][a-z0-9_-]*)")
+DEFAULT_TRACK = "internship"
 OUTPUT = "model output"
 OTHER = "user / system text"
 READ_PARTS = ("site_quirks", "screening", "candidate-profile", "apply_playbook", "PIPELINE", "project-modules",
@@ -99,6 +101,7 @@ def scan(path):
     """One transcript -> session stats, plus the per-turn context sizes and growth parts (for attribute())."""
     seen, ctxs, tools, pending = {}, [], {}, []
     out_by_msg, first_ts, last_out = {}, None, 0
+    track_hits = collections.Counter()  # --track <name> in the session's commands -> which track it worked on
     growth = []  # per turn i>=1: list of (fine key, coarse key, tokens) that grew the context before turn i
     for line in _lines(path):
         try:
@@ -124,6 +127,8 @@ def scan(path):
                 if isinstance(c, dict) and c.get("type") == "tool_use":
                     name = c.get("name", "")
                     tools[c["id"]] = (fine_key(name, c.get("input")), tool_key(name))
+                    for t in TRACK_ARG.findall(json.dumps(c.get("input") or {})):
+                        track_hits[t] += 1
         elif d.get("type") == "user" and isinstance(m.get("content"), list):
             for c in m["content"]:
                 if isinstance(c, dict) and c.get("type") == "tool_result":
@@ -131,7 +136,21 @@ def scan(path):
                     pending.append((fk, ck, max(1, size(c.get("content")))))
     return {"date": (first_ts or "")[:10], "turns": len(ctxs), "first": ctxs[0] if ctxs else 0,
             "avg": sum(ctxs) // len(ctxs) if ctxs else 0, "peak": max(ctxs) if ctxs else 0,
-            "processed": sum(seen.values()), "output": sum(out_by_msg.values()), "ctxs": ctxs, "growth": growth}
+            "processed": sum(seen.values()), "output": sum(out_by_msg.values()), "ctxs": ctxs, "growth": growth,
+            "track": track_hits.most_common(1)[0][0] if track_hits else DEFAULT_TRACK}
+
+
+def per_track(since: str = "") -> dict[str, int]:
+    """Tokens processed per track since a date (main sessions + their subagents). A session belongs to the track
+    named most often in its `--track` arguments (none: the default track). Used by tools/learn.py."""
+    out = collections.Counter()
+    for f in glob.glob(str(PROJ / "*.jsonl")):
+        s = scan(f)
+        if not s["turns"] or s["date"] < since:
+            continue
+        agents = sum(scan(a)["processed"] for a in glob.glob(str(Path(f[:-6]) / "subagents" / "*.jsonl")))
+        out[s["track"]] += s["processed"] + agents
+    return dict(out)
 
 
 def _split(delta, compacted, last_out, pending):

@@ -1,0 +1,21 @@
+{
+  "label": "Workday",
+  "match": "myworkdayjobs\\.com|\\.wd\\d+\\.",
+  "presets": {
+    "workday": {
+      "user": "input[data-automation-id=email]",
+      "password": "input[data-automation-id=password]",
+      "submit": "[data-automation-id=click_filter][aria-label*='Sign In' i], [data-automation-id=click_filter][aria-label*='Soumettre' i], [data-automation-id=click_filter][aria-label*='Submit' i], [data-automation-id=click_filter][aria-label*='Connexion' i], [data-automation-id=signInSubmitButton]",
+      "open": "[data-automation-id=SignInWithEmailButton], [data-automation-id=utilityButtonSignIn], [data-automation-id=signInLink]",
+      "logged_out": "[data-automation-id=utilityButtonSignIn], [data-automation-id=SignInWithEmailButton]",
+      "signup_link": "[data-automation-id=createAccountLink]",
+      "signup_submit": "[data-automation-id=click_filter][aria-label*='Create Account' i], [data-automation-id=click_filter][aria-label*='Cr' i], [data-automation-id=createAccountSubmitButton]",
+      "signup_consent": "[data-automation-id=createAccountCheckbox]",
+      "newpass_submit": "[data-automation-id=click_filter][aria-label*='Submit' i], [data-automation-id=click_filter][aria-label*='Soumettre' i], [data-automation-id=click_filter][aria-label*='Reset' i], [data-automation-id=click_filter][aria-label*='initialiser' i]"
+    }
+  },
+  "_notes": [
+    "The submit button is covered by a transparent click_filter div that takes the click.",
+    "The /login route first shows a chooser (Apple / Google / e-mail): 'open' picks e-mail."
+  ]
+}

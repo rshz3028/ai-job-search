@@ -1,0 +1,19 @@
+{
+  "label": "Talentsoft (Cegid)",
+  "match": "talent-soft\\.com",
+  "presets": {
+    "talentsoft": {
+      "user": "input[name$=tbxIdentifiant], input[name$=Login]",
+      "password": "input[name$=tbxPassword], input[name$=Password]",
+      "submit": "input[name$=btnConnexionViaPage], input[name$=btnConnexion]",
+      "newpass_submit": "input[name$=btnModifyPassword]",
+      "reset_user": "input[name$=Identifiant]",
+      "reset_submit": "input[name$=btnRetrievePassword]"
+    }
+  },
+  "_notes": [
+    "The login page holds the sign-in form (tbxIdentifiant/tbxPassword) and a create-account form: target the sign-in one.",
+    "Some sites add a header login box (Login/Password/btnConnexion) beside the in-page one (btnConnexionViaPage): prefer the in-page form.",
+    "The reset page also carries the header login box: reset_user/reset_submit target the reset form itself."
+  ]
+}

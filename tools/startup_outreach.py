@@ -54,7 +54,12 @@ DB = ROOT / "outreach" / "startups.db"
 SEEDS = ROOT / "outreach" / "startup_seeds.csv"
 LOG = ROOT / "outreach" / "outreach_log.csv"
 EXCLUDED = ROOT / "job_scraper" / "excluded_employers.txt"
-CV = ROOT / "cv" / "Rishikesh_Sudheer_CV_Startup_Embedded.pdf"
+sys.path.insert(0, str(ROOT / "tools"))
+import docbuild  # noqa: E402
+import paths  # noqa: E402
+import user_profile  # noqa: E402  (name, phone, LinkedIn and pitch lines: the one profile)
+
+CV = ROOT / "cv" / f"{docbuild.file_stem()}_CV_Startup_Embedded.pdf"
 YC_URL = "https://yc-oss.github.io/api/companies/all.json"
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
 
@@ -412,9 +417,9 @@ def note_for(r) -> str:
             "software": "Python scripts, automation, testing or data work",
             "general": "testing, research, data or operations tasks"}[r["tier"] or "general"]
     remote = "" if place(r["location"] or "") == 0 else " Remote is fine."
-    note = (f"Hi {first}, I'm an MSc embedded-systems student at ESIGELEC in Paris. I'd like to help "
+    note = (f"Hi {first}, I'm {pitch('short')}. I'd like to help "
             f"{r['name']} part-time or per task at a student rate: {what}.{remote} Happy to start with a "
-            f"small paid trial. Could I send you my CV? Rishikesh")
+            f"small paid trial. Could I send you my CV? {user_profile.names()[0]}")
     if len(note) > 300:
         note = note.replace(" Happy to start with a small paid trial.", "")
     return note[:300]
@@ -500,6 +505,32 @@ SKILLS = {
 }
 
 
+def offer() -> dict:
+    """What the email may propose: the "offer" block of user/tracks/startups.json (permit gate). Invoicing
+    (per task) and commission stay off until the candidate confirms their permit allows self-employment."""
+    try:
+        return json.loads(paths.track_file("startups").read_text(encoding="utf-8")).get("offer", {})
+    except (OSError, ValueError):
+        return {}
+
+
+def offer_line() -> str:
+    o = offer()
+    if o.get("freelance_invoicing"):
+        pay = "paid by the hour, per task" + (", or on commission" if o.get("commission") else "")
+        return f"part-time or project-based work at a student rate: {pay}, whichever suits you."
+    forms = [x for x, k in (("a part-time student job", "part_time"), ("a short fixed-term contract", "short_contract"),
+                            ("an internship agreement", "internship")) if o.get(k, True)]
+    joined = ", ".join(forms[:-1]) + " or " + forms[-1] if len(forms) > 1 else forms[0]
+    return f"paid work at a student rate, as {joined}, whichever is easiest for you."
+
+
+def trial_line() -> str:
+    if offer().get("freelance_invoicing"):
+        return "I am happy to begin with a short paid trial task so you can judge the work first."
+    return "I am happy to start with a short first assignment so you can judge the work first."
+
+
 def make_email(r) -> tuple[str, str]:
     name = r["name"]
     tier = r["tier"]
@@ -515,9 +546,11 @@ def make_email(r) -> tuple[str, str]:
             if what else f"I came across {name} and I would like to offer my help.")
     mode = ("on site in Paris or remotely" if where == 0 else
             "remotely, or on site if that is easier" if where == 1 else "remotely")
-    subj = {"hardware": f"Part-time firmware / electronics help for {name} - Rishikesh Sudheer",
-            "software": f"Part-time Python / automation help for {name} - Rishikesh Sudheer",
-            "general": f"Part-time or per-task help for {name} - Rishikesh Sudheer"}[tier]
+    me = user_profile.get("identity.name", "")
+    linkedin = re.sub(r"^https?://(www\.)?", "", user_profile.contact("linkedin")).rstrip("/")
+    subj = {"hardware": f"Part-time firmware / electronics help for {name} - {me}",
+            "software": f"Part-time Python / automation help for {name} - {me}",
+            "general": f"Part-time or per-task help for {name} - {me}"}[tier]
     # Greet whoever the address belongs to: a named founder, else the CEO on a shared
     # inbox, else the team (a personal address of someone who is not a listed founder).
     local = (r["email"] or "").split("@")[0].lower()
@@ -531,20 +564,22 @@ def make_email(r) -> tuple[str, str]:
     else:
         hello = f"Hello {name} team,"
     body = (f"{hello}\n\n"
-            f"I am an MSc student in Automotive Embedded Systems at ESIGELEC, based in Paris. {hook} "
-            f"I know early-stage teams often have more work than budget, so I am offering part-time "
-            f"or project-based work at a student rate: paid by the hour, per task, or on commission, "
-            f"whichever suits you.\n\n"
+            f"I am {pitch('intro')}. {hook} "
+            f"I know early-stage teams often have more work than budget, so I am offering {offer_line()}\n\n"
             f"{SKILLS[tier]}\n\n"
-            f"I can work up to 30 hours a week, {mode}, starting immediately. I am happy to begin "
-            f"with a short paid trial task so you can judge the work first.\n\n"
+            f"I can work up to 30 hours a week, {mode}, starting immediately. {trial_line()}\n\n"
             f"My CV is attached. If this is not useful right now, a one-line reply is enough and "
             f"I will not write again.\n\n"
-            f"Sincerely,\nRishikesh Sudheer\n{PHONE}\nlinkedin.com/in/rishikesh-sudheer-31977522a")
+            f"Sincerely,\n{me}\n{PHONE}\n{linkedin}")
     return subj, body
 
 
 PHONE = ""
+
+
+def pitch(key: str) -> str:
+    """One line about the candidate from the profile (pitch.en.intro / pitch.en.short)."""
+    return user_profile.get(f"pitch.en.{key}", "") or user_profile.get("pitch.en.intro", "")
 
 
 HW_TAGS = re.compile(r"Hardware|Robotics|Hard Tech|(?<![A-Za-z])IoT(?![A-Za-z])|Electronics|Aerospace|Batter|Drone|"
@@ -591,7 +626,7 @@ def founder_email(r) -> str | None:
 
 def draft(args) -> dict:
     global PHONE
-    PHONE = json.loads((ROOT / "profile.local.json").read_text(encoding="utf-8")).get("phone", "")
+    PHONE = user_profile.contact("phone")
     con = db()
     doms, names = contacted()
     excl = excluded()
@@ -648,7 +683,7 @@ def nxt(args) -> dict:
                        "order by score desc limit ?", (args.max_team, args.n)).fetchall()
     sha = hashlib.sha256(CV.read_bytes()).hexdigest()
     att = f"sha256:{sha}:{CV.as_posix()}"
-    return {"sent_today": sent_today(), "attachment": att, "filename": "Rishikesh_Sudheer_CV.pdf",
+    return {"sent_today": sent_today(), "attachment": att, "filename": f"{docbuild.file_stem()}_CV.pdf",
             "emails": [dict(id=r["id"], company=r["name"], ceo=r["ceo_name"], to=r["email"], source=r["email_source"],
                             location=r["location"], tier=r["tier"], subject=r["subject"], body=r["body"])
                        for r in rows]}

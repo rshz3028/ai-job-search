@@ -3,7 +3,7 @@
 
   python tools/inbox_state.py status   # "fresh" (checked < 4 h ago, skip) or "due", plus the last check time
   python tools/inbox_state.py query    # Gmail query covering everything since the last check (1 h overlap)
-  python tools/inbox_state.py url      # the same search as a Chrome URL for /mail/u/0 (rshz3028)
+  python tools/inbox_state.py url      # the same search as a Gmail web URL (fallback when IMAP is not set up)
   python tools/inbox_state.py mark     # record a completed check of both inboxes (now)
 
 The query drops pure-noise senders (job-alert digests, social networks). Application
@@ -23,7 +23,7 @@ DEFAULT_LOOKBACK_H = 72
 NOISE = [  # bare words match any address or domain containing them (glassdoor.com and glassdoor.fr alike)
     "jobalerts-noreply@linkedin.com", "messages-noreply@linkedin.com", "notifications-noreply@linkedin.com",
     "facebookmail", "instagram", "glassdoor", "toogoodtogo", "codeforces", "iziwork",
-    "noreply-accounts@google.com", "revolut", "bnpparibas", "samsung",
+    "noreply-accounts@google.com", "accounts.google.com", "revolut", "bnpparibas", "samsung",
 ]
 
 

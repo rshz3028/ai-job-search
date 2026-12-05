@@ -7,12 +7,16 @@ from, so the session is there when Claude opens the apply page.
 
 Credentials: Windows Credential Manager (python `keyring`, service "ai-job-search"). The candidate stores them
 once with `set`; the script reads them only at fill time and never prints, logs or returns them. Claude never
-sees a password. Login names come from profile.local.json (config/portals.json -> "account").
+sees a password. Login names come from the profile's contact block (config/portals.json -> "account" names a
+key of `contact`, e.g. email or workday_account, or is a literal address). New accounts get a unique generated
+password per portal (profile setting settings.portal_passwords = "unique"; "shared" uses the set-default one).
+Emailed codes and verify / reset links are read over IMAP by tools/inbox.py (no Gmail tab, no tokens).
 
 One-time setup (candidate):
   pip install playwright keyring
   python tools/portal_login.py chrome          # starts the job Chrome (own profile, debugging port 9222)
-      in that window: install / connect the Claude in Chrome extension, sign in to both Gmail accounts
+      in that window: install / connect the Claude in Chrome extension
+  python tools/inbox.py set                    # IMAP app password per inbox (codes and links are then automatic)
   python tools/portal_login.py set <portal>    # prompts for the password (hidden), saves it to Credential Manager
                                                # (in Claude Code type: ! python tools/portal_login.py set linkedin)
 Use:
@@ -25,18 +29,19 @@ Use:
   python tools/portal_login.py fill-pw <portal>        # stored password into the open tab's password fields (no submit)
   python tools/portal_login.py forget <portal>         # delete the stored credential
   python tools/portal_login.py set-default             # the shared job-portal password (hidden prompt), used when a portal has none
-  python tools/portal_login.py ensure <portal> [...]   # log in; no account -> create it (required terms only, Gmail
-                                                       # verification link opened); existing account -> reset
+  python tools/portal_login.py ensure <portal> [...]   # log in; no account -> create it (required terms only,
+                                                       # verification link read by IMAP); existing account -> reset
   python tools/portal_login.py ensure-url <url> [...]  # register an unknown portal from a job/apply URL, then ensure
   python tools/portal_login.py signup <portal>         # only the account-creation step
-  python tools/portal_login.py reset <portal> [...]    # forgot-password -> reset mail in Gmail (job Chrome) ->
+  python tools/portal_login.py reset <portal> [...]    # forgot-password -> reset link read by IMAP ->
                                                        # new generated password saved to Credential Manager -> login
                                                        # (candidate-authorised 2026-11-19; password never printed)
 
 Result per portal (one line; also saved in data/jobs.db portal_logins):
-  ok | already | captcha (tab left open for the candidate) | code (emailed code needed: read it from Gmail,
-  then `otp`) | no-credential | error: <short text> | form-not-found
-Never solves CAPTCHAs, never ticks consents, never creates accounts.
+  ok | already | captcha (tab left open for the candidate) | code (the emailed code did not arrive within 2 min:
+  `python tools/inbox.py code --from <sender>` then `otp`) | no-credential | error: <short text> | form-not-found
+Emailed codes are fetched and typed automatically. Never solves CAPTCHAs, never ticks optional consents; creates
+accounts only through `ensure` / `signup`.
 """
 from __future__ import annotations
 
@@ -53,10 +58,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jobsdb  # noqa: E402
+import user_profile  # noqa: E402  (user/profile.json: login names, names for sign-up forms, settings)
 
 ROOT = jobsdb.ROOT
 CFG_PATH = ROOT / "config" / "portals.json"
-PROFILE = ROOT / "profile.local.json"
 SERVICE = "ai-job-search"
 
 USER_SEL = ("input[type=email], input[autocomplete=username], input[autocomplete=email], input[name*=email i], "
@@ -74,36 +79,9 @@ ERROR_RX = re.compile(r"incorrect|invalid|n'est pas valide|erron|wrong password|
                       r"try again|réessayer|locked|verrouill", re.I)
 LOGIN_URL_RX = re.compile(r"login|log-in|signin|sign-in|sign_in|connexion|/auth|authwall|checkpoint", re.I)
 
-PRESETS = {
-    "generic": {},
-    "workday": {
-        "user": "input[data-automation-id=email]", "password": "input[data-automation-id=password]",
-        # the submit button is covered by a transparent click_filter div that takes the click
-        "submit": "[data-automation-id=click_filter][aria-label*='Sign In' i], [data-automation-id=click_filter][aria-label*='Soumettre' i], "
-                  "[data-automation-id=click_filter][aria-label*='Submit' i], [data-automation-id=click_filter][aria-label*='Connexion' i], "
-                  "[data-automation-id=signInSubmitButton]",
-        # the /login route first shows a chooser (Apple / Google / e-mail): pick e-mail
-        "open": "[data-automation-id=SignInWithEmailButton], [data-automation-id=utilityButtonSignIn], "
-                "[data-automation-id=signInLink]",
-        "logged_out": "[data-automation-id=utilityButtonSignIn], [data-automation-id=SignInWithEmailButton]",
-        "signup_link": "[data-automation-id=createAccountLink]",
-        "signup_submit": "[data-automation-id=click_filter][aria-label*='Create Account' i], [data-automation-id=click_filter][aria-label*='Cr' i], "
-                         "[data-automation-id=createAccountSubmitButton]",
-        "signup_consent": "[data-automation-id=createAccountCheckbox]",
-        "newpass_submit": "[data-automation-id=click_filter][aria-label*='Submit' i], [data-automation-id=click_filter][aria-label*='Soumettre' i], "
-                          "[data-automation-id=click_filter][aria-label*='Reset' i], [data-automation-id=click_filter][aria-label*='initialiser' i]",
-    },
-    "successfactors": {"user": "input[name=username], input#username, " + USER_SEL, "password": "input[name=password], " + PASS_SEL},
-    # login page = sign-in form (tbxIdentifiant/tbxPassword) + a create-account form: target the sign-in one
-    # some Talentsoft sites have a header login box (Login/Password/btnConnexion) and an in-page one
-    # (tbxIdentifiant/tbxPassword/btnConnexionViaPage): prefer the in-page form, all three from the same form
-    "talentsoft": {"user": "input[name$=tbxIdentifiant], input[name$=Login]", "password": "input[name$=tbxPassword], input[name$=Password]",
-                   "submit": "input[name$=btnConnexionViaPage], input[name$=btnConnexion]",
-                   "newpass_submit": "input[name$=btnModifyPassword]",
-                   # the reset page also carries the header login box: target the reset form itself
-                   "reset_user": "input[name$=Identifiant]", "reset_submit": "input[name$=btnRetrievePassword]"},
-    "icims_linkedin": {"sso": r"linkedin"},
-}
+import ats  # noqa: E402  (per-ATS folders: tools/ats/<name>/login.json holds the selector presets)
+
+PRESETS = {"generic": {}, **ats.presets()}
 
 
 # ---------------------------------------------------------------- config / credentials
@@ -124,10 +102,14 @@ def account(p: dict) -> str:
     acc = p.get("account", "email")
     if "@" in acc:
         return acc
-    try:
-        return json.loads(PROFILE.read_text(encoding="utf-8")).get(acc, "")
-    except (OSError, ValueError):
-        return ""
+    return user_profile.contact(acc)
+
+
+def _emails(p: dict) -> list[str]:
+    """The portal's login name first, then the profile's other addresses (a reset tries each)."""
+    first = account(p)
+    more = [user_profile.contact(k) for k in ("email", "workday_account")] + list(user_profile.get("mail.inboxes", []) or [])
+    return [first] + [e for e in dict.fromkeys(more) if e and e != first]
 
 
 def _keyring():
@@ -315,7 +297,7 @@ def error_text(page) -> str:
 
 def signed_in(page, p: dict) -> bool:
     url = page.url or ""
-    if re.search(r"/userHome", url):  # Workday's signed-in landing page
+    if re.search(r"/userHome\b", url):  # Workday's signed-in landing page
         return True
     if p.get("ok_url"):
         return bool(re.search(p["ok_url"], url))
@@ -378,6 +360,7 @@ def record(portal: str, result: str, detail: str = "") -> None:
 
 # ---------------------------------------------------------------- actions
 def do_login(br: Browser, name: str, p: dict) -> tuple[str, str]:
+    t0 = time.time()  # a code mail must be newer than this
     page = br.ctx.new_page()
     try:
         page.goto(p["login_url"], wait_until="domcontentloaded", timeout=45000)
@@ -407,11 +390,17 @@ def do_login(br: Browser, name: str, p: dict) -> tuple[str, str]:
         if not b:
             return "form-not-found", "SSO button not found"
         b.click()
-        ok = wait_for(lambda: signed_in(page, p) and not re.search(p["sso"], page.url, re.I), 25)
-        return ("ok", "") if ok else ("error", "SSO did not complete (sign in to the provider first)")
+        acct = account(p)
+
+        def sso_done():
+            google_chooser(br, acct)  # "Choose an account" (tab or popup): the job account
+            return signed_in(page, p) and not re.search(p["sso"], page.url, re.I)
+
+        ok = wait_for(sso_done, 30, step=1.5)
+        return ("ok", "") if ok else ("error", "SSO did not complete (sign in to the provider in the job Chrome first)")
     login_name = account(p)
     if not login_name:
-        return "error", f"no login name: set '{p.get('account')}' in profile.local.json"
+        return "error", f"no login name: python tools/user_profile.py set contact.{p.get('account')} <login>"
     pw = "" if p.get("passwordless") else secret(p)
     if not pw and not p.get("passwordless"):
         page.close()
@@ -430,13 +419,13 @@ def do_login(br: Browser, name: str, p: dict) -> tuple[str, str]:
             user.press("Enter")
         if p.get("passwordless"):
             page.wait_for_timeout(4000)
-            return ("captcha", "after email") if captcha(page) else ("code", "emailed code expected: read it from Gmail, then `otp`")
+            return ("captcha", "after email") if captcha(page) else auto_code(br, name, p, t0)
         pwd = wait_for(lambda: visible(page, p.get("password", PASS_SEL)), 15)
         if not pwd:
             if captcha(page):
                 return "captcha", "after email step"
             if otp_waiting(page):
-                return "code", "emailed code expected"
+                return auto_code(br, name, p, t0)
             return "form-not-found", "password field did not appear"
     pwd.click()
     pwd.fill(pw)
@@ -465,7 +454,7 @@ def do_login(br: Browser, name: str, p: dict) -> tuple[str, str]:
         return "ok", ""
     if res == "error":
         return "error", error_text(page) or f"still on the login page ({page.url[:70]})"
-    return res, "tab left open" if res == "captcha" else "emailed code expected: read it from Gmail, then `otp`"
+    return auto_code(br, name, p, t0) if res == "code" else (res, "tab left open")
 
 
 def do_status(br: Browser, name: str, p: dict) -> tuple[str, str]:
@@ -549,9 +538,8 @@ SEND_RX = re.compile(r"^\s*(send|envoyer|reset|r[ée]initialiser|submit|soumettr
                      r"confirm|confirmer|request|demander|recover|r[ée]cup[ée]rer|recevoir|ok)\b.*", re.I)
 SAVE_RX = re.compile(r"^\s*(save|enregistrer|submit|soumettre|valider|confirm|confirmer|change|changer|modifier|update|"
                      r"mettre à jour|reset|r[ée]initialiser|set password|d[ée]finir|continue|continuer|envoyer|send|ok)\b.*", re.I)
-MAIL_RX = re.compile(r"reset|password|passwd|pwd|mot.?de.?passe|motdepasse|forgot|oubli|recover|token|activat|"
-                     r"changepassword|verify|confirm", re.I)
-GMAIL = {}  # address -> /mail/u/<n>
+HOST_NOISE = {"www", "com", "fr", "eu", "net", "org", "io", "co", "uk", "de", "jobs", "careers", "career", "candidat",
+              "candidate", "apply", "login", "auth", "myworkdayjobs", "myworkdaysite", "wd1", "wd2", "wd3", "wd5", "wd103"}
 
 
 def new_password() -> str:
@@ -565,47 +553,54 @@ def new_password() -> str:
             return pw
 
 
-def gmail_index(br: Browser, address: str) -> int | None:
-    if not GMAIL:
-        for i in range(4):
-            pg = br.ctx.new_page()
-            try:
-                pg.goto(f"https://mail.google.com/mail/u/{i}/#inbox", wait_until="domcontentloaded", timeout=45000)
-                wait_for(lambda: "@" in pg.title(), 15)
-                m = re.search(r"[\w.+-]+@[\w.-]+", pg.title())
-                if m and m.group(0).lower() not in GMAIL:
-                    GMAIL[m.group(0).lower()] = i
-            finally:
-                pg.close()
-    return GMAIL.get(address.lower())
+# ---------------------------------------------------------------- mail (IMAP via tools/inbox.py: no Gmail tab, no tokens)
+def mail_hint(url: str) -> str:
+    """The word a portal's mail carries in its links: the Workday tenant / SuccessFactors host, else the domain."""
+    host = re.sub(r"^https?://([^/]+).*", r"\1", url)
+    return host.split(".")[0] if ("myworkdayjobs" in host or "successfactors" in host) else ".".join(host.split(".")[-2:])
 
 
-def mail_links(br: Browser, address: str, query: str, host_hint: str, max_threads: int = 3) -> list[str]:
-    """Links in the newest Gmail threads matching the query that look like reset/verify links (host hint first)."""
-    import urllib.parse
-    idx = gmail_index(br, address)
-    if idx is None:
-        return []
-    pg = br.ctx.new_page()
-    out: list[str] = []
+def mail_from(p: dict) -> str:
+    """Sender regex for the portal's code mails: config "mail_from", else the meaningful words of its host
+    (tenant.wd3.myworkdayjobs.com -> tenant, which sends from tenant@otp.workday.com)."""
+    if p.get("mail_from"):
+        return p["mail_from"]
+    host = re.sub(r"^https?://([^/]+).*", r"\1", p.get("login_url", "")).lower()
+    words = [w for w in re.split(r"[.]", host) if w and w not in HOST_NOISE and not re.fullmatch(r"(career|wd)\d+", w)]
+    return "|".join(re.escape(w) for w in words)
+
+
+def mail_link(since: float, hint: str, wait: float) -> str:
+    """Newest verify / activation / reset link mailed after `since` ('' when none or IMAP is not set up)."""
     try:
-        pg.goto(f"https://mail.google.com/mail/u/{idx}/#search/{urllib.parse.quote(query)}",
-                wait_until="domcontentloaded", timeout=45000)
-        pg.wait_for_timeout(4000)
-        rows = pg.locator("tr.zA:visible")
-        for i in range(min(rows.count(), max_threads)):
-            rows.nth(i).click()
-            pg.wait_for_timeout(2500)
-            hrefs = pg.eval_on_selector_all("div.a3s a[href]", "els => els.map(a => a.href)")
-            # a conversation lists its messages oldest first: reverse so the newest reset link comes first
-            good = [h for h in reversed(hrefs) if h.startswith("http") and MAIL_RX.search(h) and "google.com" not in h]
-            good.sort(key=lambda h: host_hint not in h)  # stable: keeps newest-first within each group
-            out += [h for h in good if h not in out]
-            pg.go_back()
-            pg.wait_for_timeout(2000)
-    finally:
-        pg.close()
-    return out
+        import inbox
+        return inbox.latest_link(since, hint, wait=wait)[0] or ""
+    except Exception:
+        return ""
+
+
+def auto_code(br: Browser, name: str, p: dict, since: float) -> tuple[str, str]:
+    """The portal mailed a one-time code: read it over IMAP and type it into the waiting tab."""
+    try:
+        import inbox
+        code, _ = inbox.latest_code(since, mail_from(p), wait=120)
+    except Exception as e:
+        return "code", f"IMAP failed ({type(e).__name__}): python tools/inbox.py code --from <sender>, then `otp`"
+    if not code:
+        return "code", f"no code mail within 2 min: python tools/inbox.py code --wait 120, then `otp {name} <code>`"
+    return do_otp(br, name, p, code)
+
+
+def google_chooser(br: Browser, email: str) -> None:
+    """SSO through Google: pick the job account on the account chooser (any tab or popup); never types a password."""
+    for pg in list(br.ctx.pages):
+        try:
+            if "accounts.google.com" in (pg.url or ""):
+                el = (visible(pg, f"[data-identifier='{email}' i], [data-email='{email}' i]") if email else None)
+                if el:
+                    el.click()
+        except Exception:
+            continue
 
 
 def request_reset(br: Browser, p: dict, email: str) -> tuple[str, str]:
@@ -713,17 +708,15 @@ def set_password_from_link(br: Browser, p: dict, url: str) -> tuple[str, str]:
 
 def do_reset(br: Browser, name: str, p: dict, emails: list[str]) -> tuple[str, str]:
     host = re.sub(r"^https?://([^/]+).*", r"\1", p["login_url"])
-    hint = ".".join(host.split(".")[-2:]) if "myworkdayjobs" not in host and "successfactors" not in host else host.split(".")[0]
-    query = "newer_than:1h"
-    before = {e: set(mail_links(br, e, query, hint)) for e in emails}
+    hint = mail_hint(p["login_url"])
     tried = []
     for e in emails:
+        t0 = time.time()
         res, detail = request_reset(br, p, e)
         tried.append(f"{e.split('@')[0]}:{res}")
         if res != "sent":
             continue
-        link = wait_for(lambda: next((l for em in emails for l in mail_links(br, em, query, hint)
-                                      if l not in before.get(em, set()) and hint.split(".")[0] in l), None), 180, step=15)
+        link = mail_link(t0, hint, 180)
         if not link:
             continue
         res, detail = set_password_from_link(br, p, link)
@@ -759,11 +752,7 @@ LABEL_JS = ("e => { const t = (e.labels && e.labels.length ? e.labels[0].innerTe
 
 
 def _names() -> tuple[str, str]:
-    try:
-        prof = json.loads(PROFILE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        prof = {}
-    return prof.get("first_name", "Rishikesh"), prof.get("last_name", "Sudheer")
+    return user_profile.names()
 
 
 def _vis_inputs(page, sel: str):
@@ -777,15 +766,39 @@ def _vis_inputs(page, sel: str):
     return out
 
 
+def _setting(key: str, default: str) -> str:
+    """user/profile.json -> settings.<key>, or the default when the profile or key is missing."""
+    try:
+        return user_profile.get("settings." + key, default)
+    except Exception:
+        return default
+
+
 def do_signup(br: Browser, name: str, p: dict) -> tuple[str, str]:
-    """Create a candidate account: e-mail = account(p), password = the stored one. Only required terms/privacy boxes
-    are ticked (never marketing). A captcha is left to the candidate; a verification mail is opened from Gmail."""
+    """Create a candidate account. Password: a new one generated for this portal alone (profile setting
+    settings.portal_passwords "unique", the default; saved to the keyring before submit and dropped again when no
+    account came of it), or the shared `_default` ("shared")."""
+    kr = _keyring()
+    fresh = not kr.get_password(SERVICE, p["credential"]) and _setting("portal_passwords", "unique") == "unique"
+    if fresh:
+        kr.set_password(SERVICE, p["credential"], new_password())
+    res, detail = _signup(br, name, p)
+    if fresh and res not in ("ok", "submitted", "code", "captcha"):
+        try:
+            kr.delete_password(SERVICE, p["credential"])
+        except Exception:
+            pass
+    return res, detail
+
+
+def _signup(br: Browser, name: str, p: dict) -> tuple[str, str]:
+    """e-mail = account(p), password = the stored one. Only required terms/privacy boxes are ticked (never
+    marketing). A captcha is left to the candidate; the activation link or code is read over IMAP."""
     email, pw = account(p), secret(p)
     if not email or not pw:
         return "no-credential", "run: python tools/portal_login.py set-default"
-    host = re.sub(r"^https?://([^/]+).*", r"\1", p.get("signup_url") or p["login_url"])
-    hint = host.split(".")[0] if ("myworkdayjobs" in host or "successfactors" in host) else ".".join(host.split(".")[-2:])
-    before = set(mail_links(br, email, "newer_than:1h", hint))
+    hint = mail_hint(p.get("signup_url") or p["login_url"])
+    t0 = time.time()
     page = br.ctx.new_page()
     page.goto(p.get("signup_url") or p["login_url"], wait_until="domcontentloaded", timeout=45000)
     prepare(page, p, open_form=True)
@@ -856,7 +869,7 @@ def do_signup(br: Browser, name: str, p: dict) -> tuple[str, str]:
     if captcha(page):
         return "captcha", "after submitting the sign-up form (tab left open)"
     if otp_waiting(page):
-        return "code", "emailed code expected: read it from Gmail, then `otp`"
+        return auto_code(br, name, p, t0)
     if signed_in(page, p) and not visible(page, PASS_SEL):
         page.close()
         return "ok", "account created"
@@ -864,7 +877,7 @@ def do_signup(br: Browser, name: str, p: dict) -> tuple[str, str]:
     if err and visible(page, PASS_SEL):
         return "error", f"sign-up refused: {err} (filled: {', '.join(filled)}; ticked: {', '.join(ticked) or '-'})"
     # most portals now mail an activation link
-    link = wait_for(lambda: next((l for l in mail_links(br, email, "newer_than:1h", hint) if l not in before), None), 150, step=15)
+    link = mail_link(t0, hint, 150)
     if link:
         vp = br.ctx.new_page()
         vp.goto(link, wait_until="domcontentloaded", timeout=45000)
@@ -884,9 +897,7 @@ def do_ensure(br: Browser, name: str, p: dict) -> tuple[str, str]:
         lres, ldetail = do_login(br, name, p)
         return (lres if lres in ("ok", "already") else "created-login-" + lres), (sdetail + " " + ldetail).strip()
     if sres in ("exists", "form-not-found", "error") or res == "error":
-        prof = json.loads(PROFILE.read_text(encoding="utf-8"))
-        emails = [account(p)] + [e for e in (prof.get("email", ""), prof.get("workday_account", "")) if e and e != account(p)]
-        rres, rdetail = do_reset(br, name, p, emails)
+        rres, rdetail = do_reset(br, name, p, _emails(p))
         return rres, f"login {res}; sign-up {sres}; reset: {rdetail}".strip()
     return sres, f"login {res} ({detail}); sign-up: {sdetail}"
 
@@ -926,15 +937,12 @@ def main(argv: list[str]) -> int:
     cmd, names = argv[0], argv[1:]
 
     if cmd == "reset":
-        prof = json.loads(PROFILE.read_text(encoding="utf-8"))
-        both = [prof.get("email", ""), prof.get("workday_account", "")]
         br = Browser(cfg)
         try:
             for n in names:
                 p = portal_cfg(cfg, n)
-                emails = [account(p)] + [e for e in both if e and e != account(p)]
                 try:
-                    res, detail = do_reset(br, n, p, emails)
+                    res, detail = do_reset(br, n, p, _emails(p))
                 except Exception as e:
                     res, detail = "error", str(e).splitlines()[0][:100]
                 record(n, res, "reset: " + detail)

@@ -32,7 +32,9 @@ def main(argv: list[str]) -> int:
     argv = list(argv)
     track = tracks.from_argv(argv)
     tr = tracks.get(track)
-    min_score = int(argv[argv.index("--min") + 1]) if "--min" in argv else tr.DEFAULT_MIN
+    # a threshold calibrated by `pipeline.py learn` (config "learned_min") only ever raises DEFAULT_MIN
+    learned_min = max(tr.DEFAULT_MIN, int(tracks.config(track).get("learned_min") or 0))
+    min_score = int(argv[argv.index("--min") + 1]) if "--min" in argv else learned_min
     top = int(argv[argv.index("--top") + 1]) if "--top" in argv else 15
     con = jobsdb.connect()
     where = "stage='found'"
