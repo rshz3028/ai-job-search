@@ -19,7 +19,7 @@ python tools/app.py done <row> ...             # after a confirmed submit; then 
 
 ## 2. Form (account <workday_account from profile.local.json>; the candidate logs in, never type the password)
 The `apply` URL ("Utiliser ma dernière candidature") pre-fills name, address, phone, education, LinkedIn and the PREVIOUS files.
-Helper: once per Chrome profile `localStorage.wdThales = <tools/bulk/thales/form.js text>`; on each application `eval(localStorage.wdThales)`.
+Helper: once per Chrome profile `localStorage.wdThales = <tools/bulk/thales/form.js text>` and `localStorage.wdThalesAnswers = JSON.stringify({...})` with your own answers (format at the top of form.js); on each application `eval(localStorage.wdThales)`.
 
 | Step | What | How |
 |---|---|---|
@@ -38,8 +38,8 @@ Helper: once per Chrome profile `localStorage.wdThales = <tools/bulk/thales/form
 6. batch: `wd.submit()`, wait 4, check `Candidature soumise`; then record it (`app.py done`, `pipeline.py mark <id> applied`).
 
 ## Post-application screening (8 questions, one email per application)
-After each Workday submit, Thales emails <workday_account from profile.local.json> "Thales - Invites you to participate in our screening process" (all in ONE Gmail thread; deadline ~4 days). Each "Get Started" opens careers.thalesgroup.com/global/en/screening-answering.
-Answers: Stage temps plein / Bac+5 et plus / Oui (dernière année) / "ESIGELEC (Rouen)" / "Systèmes embarqués automobile (MSc Automotive Embedded Systems)" / 6 mois / "Dès maintenant (disponible immédiatement), flexible selon vos dates" / France entière.
+After each Workday submit, Thales emails the Workday account address (`python tools/user_profile.py get contact.workday_account`) "Thales - Invites you to participate in our screening process" (all in ONE Gmail thread; deadline ~4 days). Each "Get Started" opens careers.thalesgroup.com/global/en/screening-answering.
+Questions, in order: contract type / degree level / final year (yes-no) / school (text) / speciality (text) / duration / start date (text) / mobility. Answers come from the profile (`python tools/user_profile.py show screening`; school and programme from `show education`), never from this file.
 Fast loop (1 call each, done 2026-11-11 for all 46): in the screening tab, JS: click Start, `label.click()` on the 3 radio labels, focus textarea[i] then real `type`; JS: click duration button, click li "6 mois", `label.click()` "France entière", verify checked = "Stage temps plein|Bac+5 et plus|Oui|France entière" and 3 textareas filled, then click Submit; confirm URL /screening-thankyou. Then in Gmail (thread expanded, `div.adn` per message): scroll message i's "Get Started" to y=332, real click (908,332) opens a new tab; `tabs_context_mcp` gives its id.
 Gotchas: browser_batch validates tab ids up front (can't chain into a tab not yet opened); closing tabs inside a batch breaks the rest of it (close in a separate call); element refs shift between pages, so prefer label text + JS over refs.
 

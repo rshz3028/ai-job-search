@@ -484,25 +484,20 @@ def first_sentence(text: str) -> str:
     return (m.group(1) if m else text[:200]).rstrip(".!?")
 
 
-SKILLS = {
-    "hardware": (
-        "I write embedded C on STM32 and ESP32, C++ for real-time sensor acquisition with Kalman "
-        "filtering, and Python for test tooling. I designed a closed-loop solar MPPT charger (power "
-        "stage, sensing, custom KiCad PCB) and bench-tested it, and I worked on OBD-II/CAN "
-        "diagnostics during my internship at Innspark. I could help with firmware, test benches, "
-        "instrument scripting, data logging or electronics bring-up."),
-    "software": (
-        "I write Python every day for tooling, automation and data work, plus C/C++ for embedded "
-        "systems. I built a multi-agent job-search automation system with Claude Code (scrapers, "
-        "SQLite pipeline, document generation), and I have done "
-        "computer-vision work with OpenCV and ROS2. I "
-        "could help with scripts and internal tools, test automation, data cleaning, prototypes "
-        "or QA on your product."),
-    "general": (
-        "My background is engineering (Python, embedded C, electronics), but I am happy to take "
-        "on whatever a small team needs done: product testing and bug reports, research, data "
-        "entry and cleanup, documentation, scripting small automations, or operations tasks."),
+# The skills paragraph is the user's own (profile pitch.en.skills.<tier>: their facts, their words). These defaults
+# only say what help is offered, so an unfilled profile never sends someone else's experience.
+SKILLS_DEFAULT = {
+    "hardware": "I could help with firmware, test benches, instrument scripting, data logging or electronics bring-up.",
+    "software": ("I could help with scripts and internal tools, test automation, data cleaning, prototypes or QA on "
+                 "your product."),
+    "general": ("I am happy to take on whatever a small team needs done: product testing and bug reports, research, "
+                "data entry and cleanup, documentation, scripting small automations, or operations tasks."),
 }
+
+
+def skills(tier: str) -> str:
+    """The email's skills paragraph: the profile's pitch.en.skills.<tier>, else the neutral default."""
+    return user_profile.get(f"pitch.en.skills.{tier}", "") or SKILLS_DEFAULT[tier]
 
 
 def offer() -> dict:
@@ -512,6 +507,15 @@ def offer() -> dict:
         return json.loads(paths.track_file("startups").read_text(encoding="utf-8")).get("offer", {})
     except (OSError, ValueError):
         return {}
+
+
+def max_hours() -> int:
+    """Weekly hours the email offers: limits.max_hours of user/tracks/startups.json (default 30)."""
+    try:
+        cfg = json.loads(paths.track_file("startups").read_text(encoding="utf-8"))
+        return int((cfg.get("limits") or {}).get("max_hours", 30))
+    except (OSError, ValueError, TypeError):
+        return 30
 
 
 def offer_line() -> str:
@@ -566,8 +570,8 @@ def make_email(r) -> tuple[str, str]:
     body = (f"{hello}\n\n"
             f"I am {pitch('intro')}. {hook} "
             f"I know early-stage teams often have more work than budget, so I am offering {offer_line()}\n\n"
-            f"{SKILLS[tier]}\n\n"
-            f"I can work up to 30 hours a week, {mode}, starting immediately. {trial_line()}\n\n"
+            f"{skills(tier)}\n\n"
+            f"I can work up to {max_hours()} hours a week, {mode}, starting immediately. {trial_line()}\n\n"
             f"My CV is attached. If this is not useful right now, a one-line reply is enough and "
             f"I will not write again.\n\n"
             f"Sincerely,\n{me}\n{PHONE}\n{linkedin}")

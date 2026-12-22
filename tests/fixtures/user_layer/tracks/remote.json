@@ -1,0 +1,50 @@
+{
+  "_doc": "Test fixture: the remote-junior-dev template, placeholders filled.",
+  "track": {
+    "name": "remote",
+    "kind": "postings",
+    "module": "remote",
+    "status": "active",
+    "role_type": "remote_dev",
+    "label": "Fully remote junior software developer",
+    "daily_cap": null,
+    "documents": "app.py draft (docs/tracks/remote.md)",
+    "rules": [
+      "fully_remote",
+      "junior",
+      "no_clearance",
+      "no_fluent_french",
+      "no_defence"
+    ],
+    "maturity": "new"
+  },
+  "limits": {
+    "max_years": 3,
+    "exclude": [
+      {
+        "rx": "\\bsenior\\b|\\blead\\b|\\bprincipal\\b|\\bstaff\\b|\\bhead of\\b|\\bsr\\b",
+        "why": "not junior",
+        "where": "title"
+      }
+    ]
+  },
+  "location": "France",
+  "jobage_days": 14,
+  "portals": [
+    "linkedin",
+    "freehire"
+  ],
+  "families": [
+    {
+      "name": "python",
+      "weight": 10,
+      "profile": [
+        "python"
+      ],
+      "en": [
+        "junior python developer remote"
+      ],
+      "fr": []
+    }
+  ]
+}

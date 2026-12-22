@@ -1,0 +1,78 @@
+{
+ "_about": "Example part-time CV variants (a fictional person). `python tools/parttime_cv.py --kinds` lists them. Copy to user/parttime_cv.json and write your own: every sentence here is about you. Layout keys match a word in an experience entry title of your base CVs (cv/main_parttime_fr.json, cv/main_parttime_en.json).",
+ "fr_profile_start": "Étudiant en Master, installé à {town}, disponible immédiatement pour un emploi à temps partiel, y compris le soir et le week-end. ",
+ "fr_language_line": " Français courant ; anglais courant.",
+ "en_profile_start": "Master's student, available immediately for a part-time job, including evenings and weekends. ",
+ "fr_layout": {
+  "food_entry": "",
+  "food_replaces": "",
+  "food_insert_at": 2
+ },
+ "hotel_layout": {
+  "hotel": "Hotel",
+  "main": "Shop",
+  "other": [
+   "Tutor"
+  ],
+  "trim_first_bullet": []
+ },
+ "tech_experience": {
+  "title": "Embedded Systems Intern – Example Company",
+  "dates": "2025",
+  "sub": "Lyon – 4 months",
+  "bullets": [
+   "Wrote embedded C firmware for a sensor board.",
+   "Debugged serial links with an oscilloscope."
+  ]
+ },
+ "tech_projects": {
+  "robot": {
+   "title": "Line-Following Robot",
+   "dates": "2025",
+   "sub": "Example Engineering School",
+   "bullets": [
+    "C++ on a microcontroller, PID control, IR sensors."
+   ]
+  }
+ },
+ "variants": {
+  "caisse": {
+   "head": "Étudiant — hôte de caisse, temps partiel",
+   "skills": [
+    "Tenue de caisse (espèces, carte)",
+    "Accueil et conseil client",
+    "Mise en rayon"
+   ],
+   "qual": [
+    "Souriant",
+    "Rigoureux",
+    "Ponctuel"
+   ],
+   "prof": "Expérience en magasin : caisse, accueil des clients et mise en rayon.",
+   "order": [
+    0,
+    1,
+    2
+   ]
+  },
+  "tech_dev": {
+   "lang": "en",
+   "head": "Engineering student — part-time student developer (Python, C)",
+   "skills": [
+    "Python, C",
+    "Linux, Git"
+   ],
+   "qual": [
+    "Quick learner",
+    "Reliable"
+   ],
+   "prof": "Engineering student who writes Python and C: firmware during an internship and a robotics project.",
+   "projects": [
+    "robot"
+   ],
+   "other": [
+    "Shop"
+   ]
+  }
+ }
+}

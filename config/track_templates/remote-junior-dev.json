@@ -1,0 +1,50 @@
+{
+  "_doc": "Template: fully remote junior software roles (kind postings, module remote). /new-track copies it to user/tracks/<name>.json and fills the families from the profile. limits.exclude keeps senior titles out; max_years is the years-of-experience ceiling.",
+  "track": {
+    "name": "remote",
+    "kind": "postings",
+    "module": "remote",
+    "status": "active",
+    "role_type": "remote_dev",
+    "label": "Fully remote junior software developer",
+    "daily_cap": null,
+    "documents": "app.py draft (docs/tracks/remote.md)",
+    "rules": [
+      "fully_remote",
+      "junior",
+      "no_clearance",
+      "no_fluent_french",
+      "no_defence"
+    ],
+    "maturity": "new"
+  },
+  "limits": {
+    "max_years": 3,
+    "exclude": [
+      {
+        "rx": "\\bsenior\\b|\\blead\\b|\\bprincipal\\b|\\bstaff\\b|\\bhead of\\b|\\bsr\\b",
+        "why": "not junior",
+        "where": "title"
+      }
+    ]
+  },
+  "location": "<country>",
+  "jobage_days": 14,
+  "portals": [
+    "linkedin",
+    "freehire"
+  ],
+  "families": [
+    {
+      "name": "<language> developer",
+      "weight": 10,
+      "profile": [
+        "<profile term>"
+      ],
+      "en": [
+        "junior <language> developer remote"
+      ],
+      "fr": []
+    }
+  ]
+}

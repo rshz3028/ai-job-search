@@ -8,7 +8,8 @@ The repo has two layers (docs/PIPELINE.md, "Engine and user layer"): the engine 
 is meant to be public; the user layer (profile, tracker, track instances, documents, inbox state) is personal.
 This check fails (exit 1) when a file that would be published
   - is a user-layer path (USER_LAYER below), or
-  - contains a personal value from the profile (user/profile.json: name, contact, inboxes), or
+  - contains a personal value from the profile (user/profile.json: name, contact, inboxes, and the profile's
+    "private_terms": employers, school, project names the user never wants in the public engine), or
   - contains any other email address or phone number not on the allow list.
 It prints file:line and the kind of hit, never the value itself. It changes nothing: untracking files
 (`git rm --cached`) and removing them from history are the user's decisions.
@@ -77,6 +78,9 @@ def personal_values() -> list[tuple[str, str]]:
             for s in (v.values() if isinstance(v, dict) else v if isinstance(v, list) else [v]):
                 if isinstance(s, str) and len(s.strip()) >= 6 and s.strip().lower() not in ("none", "france"):
                     vals.append((k, s.strip()))
+    for t in prof.get("private_terms", []) or []:  # employer, school, project names: any length >= 3
+        if isinstance(t, str) and len(t.strip()) >= 3:
+            vals.append(("term", t.strip()))
     for f in (ROOT / "documents").glob("*_PROFILE_EXPORT.md"):
         first = f.name.split("_")[0]
         if len(first) >= 4:
@@ -89,7 +93,7 @@ def in_user_layer(f: str) -> bool:
 
 
 def scan(files: list[str], values: list[tuple[str, str]]) -> dict[str, list[tuple[int, str]]]:
-    pats = [(k, re.compile(re.escape(v), re.I)) for k, v in values]
+    pats = [(k, re.compile((r"\b" + re.escape(v) + r"\b") if k == "term" else re.escape(v), re.I)) for k, v in values]
     hits: dict[str, list[tuple[int, str]]] = {}
     for f in files:
         if Path(f).suffix.lower() not in TEXT_EXT:

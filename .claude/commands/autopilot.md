@@ -14,7 +14,7 @@ The candidate can say "stop", "pause" or give a new limit at any time. That alwa
 
 ## Setup (once per run)
 1. Read `trackers/session_claims.md` and claim a line `autopilot | <session> | running (<date>)`. Never take a job from a site another session has claimed. Pick a different job instead.
-2. Rules that stay in force: deal-breakers in `CLAUDE.md`, skip/queue rules in `10-screening-answers.md` ("Unattended runs"), the project-module rules (`11-project-modules.md`; BMS module allowed, see rule 6 there), and the Verification Checklist for every CV and letter.
+2. Rules that stay in force: deal-breakers in `CLAUDE.md`, skip/queue rules in `10-screening-answers.md` ("Unattended runs"), the project-module rules (`11-project-modules.md` plus the user's own rules: `python tools/user_profile.py show modules`), and the Verification Checklist for every CV and letter.
 
 ## The loop (inline: no subagents, candidate 2026-11-16)
 Everything runs in this session, so keep every step to one compact call (`docs/apply_playbook.md` token rules): `tools/app.py` for documents and records, `ff.all` / `ff.state` / `ff.wait` instead of screenshots, one result line per job.

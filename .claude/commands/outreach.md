@@ -34,7 +34,7 @@ Generic addresses are fine: open with "Bonjour," / "Dear Hiring Team," and ask i
 - **Subject:** `Candidature <role short> (<ref if any>) - <name>` / `Application: <role short> (<ref>) - <name>` (`<name>` = `python tools/user_profile.py get identity.name`).
 - **Body, 90-140 words, 3 short paragraphs:**
   1. Applied on <applied_date> via <channel> for <role> at <site>; still very interested.
-  2. Two concrete matches between the posting's main tasks and the work on the submitted CV (use the module titles on that CV, see `python tools/user_profile.py show modules`). No new claims: every fact must be in the submitted CV or letter, or in the profile (`python tools/user_profile.py show`). The BMS may be named only as on the CV (designed, modeled and validated in Simulink, soldered).
+  2. Two concrete matches between the posting's main tasks and the work on the submitted CV (use the module titles on that CV, see `python tools/user_profile.py show modules`). No new claims: every fact must be in the submitted CV or letter, or in the profile (`python tools/user_profile.py show`). A project is described only as the submitted CV describes it.
   3. The profile's availability line (`python tools/user_profile.py get pitch.<en|fr>.availability`); CV attached; glad to talk.
 - Closing: `Sincèrement,` / `Sincerely,` then the name, phone and LinkedIn from `python tools/user_profile.py show contact`.
 - Style per the writing guide (`python tools/user_profile.py show writing`): no em-dashes, no clichés, no gaps or hedges, no "I hope this email finds you well", and do not ask whether the application was received.

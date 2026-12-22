@@ -307,7 +307,7 @@ Upstream keeps improving the methodology files your fork has personalized, so pl
 
 **Prefer releases over raw `master`.** Tagged [releases](../../releases) are weekly checkpoints of `master` that passed CI, each listing the PRs it contains on its release page ([CHANGELOG.md](CHANGELOG.md) covers releases up to 1.7.4). Updating to a tag pulls a stable, documented state instead of whatever `master` happens to be mid-review. Fetch tags with `git fetch upstream --tags` and merge a release (for example `git merge v1.0.0`) when you want stability; pull `master` directly only when you specifically want the latest unreleased changes. The steps below apply either way - substitute the release tag for `upstream/master` where you see it.
 
-1. **Commit your personalization - but know where those commits land.** `/setup` edits CLAUDE.md and the profile skill files in place; those edits are *yours*, and committing them is what lets updates merge cleanly. But a GitHub **fork of this repo is public** - forks of public repositories cannot be made private - so anything you commit *and push to a fork* is visible to anyone. If you want your profile in a remote at all, don't push it to a fork: use a **private** repository with this repo as the `upstream` remote, so you keep receiving updates (commands below). Committing locally without pushing is also fine. The genuinely sensitive files (tracker, salary data, `documents/`, application archives) are gitignored and never enter git either way. An uncommitted working tree is the most common reason `git pull` refuses to merge at all (`Your local changes ... would be overwritten`).
+1. **Keep your data in `user/` - and know where commits land.** `/setup` writes your facts, rules and tracks to the gitignored `user/` folder, so updates merge around them; any other file you edit by hand is yours to commit. But a GitHub **fork of this repo is public** - forks of public repositories cannot be made private - so anything you commit *and push to a fork* is visible to anyone. If you want your profile in a remote at all, don't push it to a fork: use a **private** repository with this repo as the `upstream` remote, so you keep receiving updates (commands below). Committing locally without pushing is also fine. The genuinely sensitive files (tracker, salary data, `documents/`, application archives) are gitignored and never enter git either way. An uncommitted working tree is the most common reason `git pull` refuses to merge at all (`Your local changes ... would be overwritten`).
 
    To create the private repository from a clone whose `origin` is still this repo:
    ```bash
@@ -334,6 +334,33 @@ Upstream keeps improving the methodology files your fork has personalized, so pl
 
      Forks also inherit a `.github/workflows/upstream-watch.yml` that runs this weekly and writes the result into a single rolling issue (it no-ops on the upstream template itself, and stays disabled on a fork until you enable Actions).
 3. **Merge normally.** `git merge upstream/master` (or `git pull`) three-way-merges upstream's edits around your personalization; because methodology edits rarely touch the lines `/setup` filled in, most updates land cleanly. A conflict in a personalized file is a *feature*, not a failure — it means upstream changed methodology in a section you customized, and the version marker plus its changelog commit tell you why. Resolve by keeping your data and adopting the methodology change around it.
+
+### Updating a copy you personalised before the `user/` split
+
+Since the engine/user split, `/setup` writes only to the gitignored `user/` folder (`user/profile.json`,
+`user/rules.json`, `user/CLAUDE.md`, `user/tracks/`), so later updates no longer touch your data. A copy personalised
+**before** the split still has your facts inside tracked files (`CLAUDE.md`, `01-candidate-profile.md`,
+`10-screening-answers.md`, `project_modules.json`, the skill guides). Merging upstream into it conflicts on each of
+those files. Move your data out first, then take upstream's versions:
+
+```bash
+git branch backup-before-split                 # your current state, in case anything looks wrong later
+git fetch upstream
+git merge upstream/master                      # conflicts are expected; do not resolve them by hand yet
+mkdir -p user/legacy
+for f in .claude/skills/job-application-assistant/{01-candidate-profile.md,10-screening-answers.md,project_modules.json} CLAUDE.md; do
+  git show "HEAD:$f" > "user/legacy/$(basename "$f")"; done   # your pre-merge copies (user/ is gitignored)
+python tools/user_profile.py migrate           # builds user/profile.json from user/legacy/ (also imports your skill guides)
+python tools/user_profile.py validate          # check contact details, especially the phone number
+python tools/bootstrap.py init                 # user/rules.json (never-claim list from your profile), git hooks
+```
+
+Then, for every conflicted engine file, take upstream's version (`git checkout --theirs <file>`): the profile files are
+now pointers to `user/`. Move your standing instructions from the old `CLAUDE.md` (`user/legacy/CLAUDE.md`) into
+`user/CLAUDE.md`, build your search with `/new-track`, and run the tests: they run against the fixture user layer in
+`tests/fixtures/user_layer/`, so your own data never changes their result. A part-time CV variants table kept inside
+`tools/parttime_cv.py` moves with `git show backup-before-split:tools/parttime_cv.py > /tmp/old.py && python
+tools/parttime_cv.py --import-legacy /tmp/old.py`.
 
 ### Tracking your own directory without editing `security_guards.py`
 

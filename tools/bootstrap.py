@@ -167,17 +167,35 @@ def setup_line() -> str:
 
 
 # ---------------------------------------------------------------- init
+def sync_unclaimed() -> str:
+    """user/rules.json "unclaimed" = the profile's never_claim list (regexes on folded text). The example rules file
+    carries the example person's list; a real user must never inherit it. Returns the new list for printing."""
+    import json
+    import re
+
+    import user_profile
+    terms = [user_profile._fold(t) for t in user_profile.never_claim() if (t or "").strip()]
+    rx = [r"\b" + re.escape(t) + r"\b" for t in terms]
+    d = json.loads(paths.RULES.read_text(encoding="utf-8"))
+    d["unclaimed"] = rx
+    paths.RULES.write_text(json.dumps(d, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    return ", ".join(terms) or "none"
+
+
 def init() -> int:
     paths.USER.mkdir(parents=True, exist_ok=True)
     legacy = any(p.exists() for p in (paths.LEGACY["contact"], paths.LEGACY["modules"]))
     if not paths.PROFILE.exists() and legacy:
         import user_profile
         print("profile:", user_profile.migrate())
+    own_profile = paths.PROFILE.exists()  # migrated just now or already there: its facts, not the example's
     for name in COPY:
         src, dst = paths.EXAMPLE / name, paths.USER / name
         if src.exists() and not dst.exists():
             shutil.copy2(src, dst)
             print(f"created {dst.relative_to(ROOT) if dst.is_relative_to(ROOT) else dst} (from user.example)")
+            if name == "rules.json" and own_profile:
+                print(f"  never-claim rules taken from {paths.PROFILE.name}: {sync_unclaimed()}")
     if (ROOT / ".git").exists() and _run(["git", "config", "core.hooksPath"]) != ".githooks":
         _run(["git", "config", "core.hooksPath", ".githooks"])
         print("git hooks: core.hooksPath = .githooks")

@@ -17,11 +17,11 @@ separately in the tracker (`role_type=remote_dev`; `start.py` and `tracker.py st
    - shared rules: no defence / nuclear / clearance, no fluent-French requirement.
 3. **Draft** with `python tools/app.py draft <spec.json> --id <id>` (playbook A), with these differences:
    - **CV (English unless the posting is French):** headline "Junior Software Engineer (Python / C++)" or the posting's
-     title; profile leads with software: Python and C++ programs, Linux, Git, testing, and the agentic projects
-     (Multi-Agent Job-Application System, Agentic AI Video Pipeline, "built with Claude Code") when the posting is
-     about Python / automation / LLMs. Embedded projects (Dual-IMU C++ app, ROS2 navigation, K210 fault-detection
-     pipeline) for C++ / embedded / vision roles. Sidebar skills: posting's languages and tools first. Facts only from
-     `01-candidate-profile.md`; never JavaScript/Go/Rust/C#, RAG, Jira/Scrum.
+     title; profile leads with software: the programming languages, Linux, Git and testing the profile shows, and
+     the user's software / automation projects (agentic coding named as "Claude Code") when the posting is about
+     Python / automation / LLMs; embedded or vision projects for C++ / embedded / vision roles (`python
+     tools/user_profile.py show modules`). Sidebar skills: posting's languages and tools first. Facts only from the
+     profile (`python tools/user_profile.py show`); never a skill on its never-claim list.
    - **Letter:** paragraph 1 names the role and says "available immediately"; **no "convention de stage"** (this
      is not an internship) and no permit or end date. Paragraph 2: 2-3 evidence sentences tied to the stack.
      Mention remote work only as fact (comfortable working asynchronously in English across time zones is fine

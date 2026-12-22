@@ -1,0 +1,54 @@
+{
+  "_doc": "Test fixture: the startup-outreach template, placeholders filled.",
+  "track": {
+    "name": "startups",
+    "kind": "prospects",
+    "module": "startups",
+    "status": "active",
+    "role_type": "outreach",
+    "label": "Startup outreach",
+    "daily_cap": 10,
+    "documents": "docs/tracks/startups.md",
+    "rules": [
+      "published_address_only",
+      "no_defence",
+      "max_size"
+    ],
+    "maturity": "new"
+  },
+  "limits": {
+    "max_employees": 50,
+    "exclude": []
+  },
+  "offer": {
+    "internship": true,
+    "part_time": true,
+    "short_contract": true,
+    "freelance_invoicing": false,
+    "commission": false
+  },
+  "location": "Paris",
+  "jobage_days": 30,
+  "portals": [
+    "freehire"
+  ],
+  "sectors": [
+    {
+      "name": "hardware",
+      "weight": 10,
+      "rx": "firmware|battery"
+    }
+  ],
+  "families": [
+    {
+      "name": "hardware startups",
+      "weight": 10,
+      "always": true,
+      "profile": [],
+      "en": [
+        "hardware startup"
+      ],
+      "fr": []
+    }
+  ]
+}

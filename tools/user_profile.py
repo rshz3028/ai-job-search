@@ -367,8 +367,10 @@ def migrate(force: bool = False) -> str:
                         k, v = _slug(m.group(1)), m.group(2).strip()
                         if k in ("phone", "email") and d["contact"].get(k):
                             continue
-                        if k in ("linkedin", "github", "portfolio", "phone", "email"):
-                            d["contact"][k] = v.split()[0] if v and v.lower() != "none" else v
+                        if k == "phone":  # "+33 6 12 34 56 78": the spaces are part of the number
+                            d["contact"][k] = "" if v.lower() == "none" else re.split(r"\s+[(\-—]|\s{2,}", v)[0].strip()
+                        elif k in ("linkedin", "github", "portfolio", "email"):
+                            d["contact"][k] = "" if not v or v.lower() == "none" else v.split()[0]
                         else:
                             d["identity"][k] = v
                     elif ln.strip() and not in_lang:

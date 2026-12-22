@@ -111,7 +111,7 @@ POS = [  # (regex, weight, label) on folded description
 ]
 PEN = [
     (r"([2-9]|\d{2}) ?(ans|years|year|an)s? (d.?experience|of experience|minimum)|experience (de |of )?([2-9]) (ans|years)", 8, "2+ yrs exp"),
-    (r"opera|protel|fidelio|mews|apaleo", 2, "PMS named"),
+    (r"\bopera\b|protel|fidelio|\bmews\b|apaleo", 2, "PMS named"),
 ]
 PARIS = re.compile(r"paris|ile.?de.?france|greater paris|hauts.?de.?seine|seine.?saint.?denis|val.?de.?marne|"
                    r"\b(75|77|78|91|92|93|94|95)\d{3}\b|\bidf\b|la defense|neuilly|charenton|saint.?ouen|puteaux|bagnolet|chessy|serris|"

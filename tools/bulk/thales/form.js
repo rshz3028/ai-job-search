@@ -10,14 +10,19 @@ window.wd = (() => {
     Object.getOwnPropertyDescriptor(p, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); el.blur(); };
   async function pick(btn, txt) { if (btn.innerText.trim() === txt) return true; btn.click(); await sleep(700);
     const o = $$('[role=option]').find(o => o.textContent.trim() === txt); if (!o) { btn.click(); return 'missing:' + txt; } o.click(); await sleep(500); return btn.innerText.trim() === txt; }
-  // Answers for the "Questions de candidature" step (from 10-screening-answers.md).
+  // Answers for the "Questions de candidature" step: the user's own, never written in this file. Set once per
+  // browser profile from the screening answers (python tools/user_profile.py show screening):
+  //   localStorage.wdThalesAnswers = JSON.stringify({duration: '6 mois', level: 'Master M2 / MBA / Ingénieur / Commerce',
+  //     final_year: 'Oui', school: '<school (city)>', degree: '<degree title>'})
+  // A missing answer leaves that question in `unknown`, so the application is queued instead of guessed.
+  const A = JSON.parse(localStorage.wdThalesAnswers || '{}');
   const ANSWERS = [
-    [/durée de stage/i, 'sel', '6 mois'],
-    [/niveau d.études/i, 'sel', 'Master M2 / MBA / Ingénieur / Commerce'],
-    [/dernière année/i, 'sel', 'Oui'],
-    [/quelle école/i, 'txt', 'ESIGELEC (Rouen)'],
-    [/titre du diplôme/i, 'txt', 'Master of Science (MSc) Automotive Embedded Systems / Master Systèmes Embarqués Automobile, ESIGELEC'],
-  ];
+    [/durée de stage/i, 'sel', A.duration],
+    [/niveau d.études/i, 'sel', A.level],
+    [/dernière année/i, 'sel', A.final_year],
+    [/quelle école/i, 'txt', A.school],
+    [/titre du diplôme/i, 'txt', A.degree],
+  ].filter(a => a[2]);
   return {
     step,
     // state summary of the current page

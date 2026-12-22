@@ -24,6 +24,8 @@
   "send_from": "alex.martin@example.com",
   "_imap_hosts": "Gmail addresses need nothing here; another provider: \"imap_hosts\": {\"<address>\": \"imap.example.com\"}"
  },
+ "_private_terms": "Names that identify you beyond your contact details (employers, school, project names): tools/release_check.py fails when one appears in a file that would be published.",
+ "private_terms": ["Example Engineering School", "Example Company"],
  "settings": {
   "auto_submit": false,
   "portal_passwords": "shared"

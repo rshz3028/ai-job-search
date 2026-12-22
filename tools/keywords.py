@@ -62,6 +62,10 @@ def family_queries(fam: dict) -> list[tuple[str, str]]:
 
 
 def build(con, track: str) -> list[tuple]:
+    left = tracks.placeholders(track)
+    if left:
+        raise SystemExit(f"track {track}: template placeholders not filled yet ({', '.join(left)}) in "
+                         f"{tracks.CONFIG_DIR / (track + '.json')}; run /new-track or edit its location and families")
     text = profile_text().lower()
     cfg = tracks.config(track)
     rows = []

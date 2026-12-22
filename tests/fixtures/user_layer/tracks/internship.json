@@ -1,0 +1,45 @@
+{
+  "_doc": "Test fixture (tests/__init__.py points AIJOB_USER_DIR at tests/fixtures/user_layer): the example internship track, placeholders filled.",
+  "track": {
+    "name": "internship",
+    "kind": "postings",
+    "module": "internship",
+    "status": "active",
+    "role_type": "internship",
+    "label": "Engineering internship",
+    "daily_cap": null,
+    "documents": "app.py draft (docs/apply_playbook.md A)",
+    "rules": [
+      "contract:internship",
+      "no_clearance",
+      "no_fluent_french",
+      "no_defence"
+    ],
+    "maturity": "new"
+  },
+  "limits": {
+    "exclude": []
+  },
+  "location": "France",
+  "jobage_days": 14,
+  "portals": [
+    "linkedin",
+    "freehire"
+  ],
+  "families": [
+    {
+      "name": "embedded",
+      "weight": 10,
+      "profile": [
+        "embedded C"
+      ],
+      "en": [
+        "embedded intern",
+        "embedded internship"
+      ],
+      "fr": [
+        "stage embarque"
+      ]
+    }
+  ]
+}

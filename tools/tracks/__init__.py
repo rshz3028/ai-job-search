@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -28,7 +29,7 @@ import paths  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 CONFIG_DIR = paths.tracks_dir()
-DEFAULT = "internship"
+DEFAULT = "internship"  # replaced below by the user's own default once the configs are loaded
 KINDS = ("postings", "prospects")
 STATUSES = ("active", "paused")
 HEADER_KEYS = ("name", "kind", "module", "status", "role_type", "label", "daily_cap", "documents", "rules")
@@ -71,6 +72,27 @@ for _n, _h in META.items():
     TRACKS[_n] = _m.bind(_n) if hasattr(_m, "bind") else _m  # "rules": one shared module, bound per track
 
 
+def _default() -> str:
+    """--track default: "internship" when the user has that track active, else their first active track (a user
+    whose only situation is part-time work should not need --track on every command)."""
+    active = [n for n, h in META.items() if h["status"] == "active"]
+    return "internship" if "internship" in active else (active or list(META) or ["internship"])[0]
+
+
+DEFAULT = _default()
+
+_PLACEHOLDER = re.compile(r"<[^<>]{1,40}>")
+
+
+def placeholders(name: str) -> list[str]:
+    """Template placeholders ("<field>", "<country or city>") still in a track's search settings: a track copied from
+    a template but never filled would otherwise search for the placeholder text literally."""
+    cfg = config(name)
+    found = set(_PLACEHOLDER.findall(json.dumps({k: cfg.get(k) for k in ("location", "families", "sectors")},
+                                                ensure_ascii=False)))
+    return sorted(found)
+
+
 def names(active_only: bool = False) -> list[str]:
     return [n for n in TRACKS if not active_only or META[n]["status"] == "active"]
 
@@ -107,7 +129,7 @@ def set_status(name: str, status: str) -> None:
 
 
 def from_argv(argv: list[str]) -> str:
-    """--track <name> from a command line (removed from argv in place); default internship."""
+    """--track <name> from a command line (removed from argv in place); default DEFAULT (see _default())."""
     if "--track" in argv:
         i = argv.index("--track")
         name = argv[i + 1]
